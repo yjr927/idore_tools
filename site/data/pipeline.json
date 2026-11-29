@@ -2,6 +2,21 @@
   "schema_version": 1,
   "items": [
     {
+      "id": "agent-2026-11-29-morning",
+      "generation_method": "agent_motion",
+      "created_at": "2026-11-29T18:12:33.951256Z",
+      "sequence_slot": "2026-11-29-morning",
+      "title": "TikTok 热门复刻",
+      "source_scan_count": 19,
+      "eligible_trend_count": 0,
+      "status": "waiting_trend",
+      "stage": "matching",
+      "message": "已检查 19 条候选，等待同时达到播放量、点赞数和同玩法创作者门槛的未复刻原片。",
+      "error_code": "",
+      "updated_at": "2026-11-29T18:12:33.991874Z",
+      "revision": "f63317bdd46af33c5bf3405a9668c0dfc75246334992eaa20ff8dcf784fa59ef"
+    },
+    {
       "id": "agent-2026-11-28-morning",
       "generation_method": "agent_motion",
       "created_at": "2026-11-28T20:30:27.211725Z",
@@ -940,5 +955,5 @@
     "copy_provider": "openrouter",
     "copy_model": "openai/gpt-5.4-mini"
   },
-  "updated_at": "2026-11-29T13:20:18.169187Z"
+  "updated_at": "2026-11-29T18:12:33.991943Z"
 }
