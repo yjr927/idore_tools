@@ -20,8 +20,16 @@
   const revision = value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
   const date = value => { const time = new Date(value); return value && Number.isFinite(time.getTime()) ? new Intl.DateTimeFormat('zh-CN', { timeZone: 'America/New_York', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(time) : '时间待记录'; };
   function mediaUrl(value, kind = 'video') {
-    if (typeof value !== 'string' || value.length > 2400) return '';
-    const ext = kind === 'image' ? '(?:png|jpg|jpeg|webp)' : 'mp4';
+    if (typeof value !== 'string' || value.length > 2400 || !['image', 'video', 'audio'].includes(kind)) return '';
+    const ext = kind === 'image' ? '(?:png|jpg|jpeg|webp)' : kind === 'audio' ? 'mp3' : 'mp4';
+    const archived = value.match(/^https:\/\/raw\.githubusercontent\.com\/yjr927\/idore_tools\/[a-f0-9]{40}\/material-archive\/([^?#]+)$/);
+    if (archived) {
+      try {
+        const parts = archived[1].split('/').map(part => decodeURIComponent(part));
+        if (parts.length < 3 || parts.length > 7 || parts.some(part => !part || part === '.' || part === '..' || part.length > 255 || /[\x00-\x1f\x7f/\\%]/.test(part)) || !new RegExp(`\\.${ext}$`, 'i').test(parts.at(-1))) return '';
+        return new URL(value).href;
+      } catch { return ''; }
+    }
     if (new RegExp(`^(?:generated|reference-assets)/[A-Za-z0-9_-]{1,160}\\.${ext}$`).test(value)) return new URL('./' + value, location.href).href;
     if (kind === 'image') {
       const nested = value.match(/^https:\/\/raw\.githubusercontent\.com\/yjr927\/idore_tools\/[a-f0-9]{40}\/site\/characters\/([^?#]+)$/);
@@ -213,41 +221,56 @@
   }
   function context() { return { pipeline, characters, el, text, date, link, button, badge, meta, empty, consent, authHint, itemLink, selectItem, currentItem, mediaPanel, dispatch, copyConfig, connected: Boolean(githubToken), busy, notify }; }
   function materialName(value, fallback = '') { return typeof value === 'string' && value.length ? value.slice(0, 255) : fallback; }
+  function materialMedia(item) {
+    const kind = item.media_type === undefined ? 'image' : item.media_type;
+    if (!['image', 'video', 'audio'].includes(kind)) return null;
+    const url = mediaUrl(kind === 'image' ? item.image_url : item.media_url, kind);
+    if (!url) return null;
+    return { kind, url, label: { image: '图片', video: '视频', audio: '音频' }[kind], openLabel: kind === 'image' ? '查看原图 ↗' : '打开原文件 ↗' };
+  }
   function materialHref(ip = '', collection = '') { const url = new URL('./materials.html', location.href); if (ip) url.searchParams.set('ip', ip); if (ip && collection) url.searchParams.set('collection', collection); return url.pathname + url.search; }
   function renderMaterials() {
     const root = $('#materials-root'); if (!root) return; root.setAttribute('aria-busy', String(!charactersLoaded && !charactersError));
     if (!charactersLoaded) { root.replaceChildren(empty(charactersError ? '素材清单暂时无法读取。' : '正在读取角色素材…', charactersError ? '请稍后刷新，已保存的素材不会因此改变。' : '从已发布的角色清单读取。')); return; }
-    if (!characters.length) { root.replaceChildren(empty('还没有已发布的角色素材。', '角色图片加入后，会先按 IP 名称显示在这里。')); return; }
+    if (!characters.length) { root.replaceChildren(empty('还没有已发布的角色素材。', '素材加入后，会按人物或 IP 名称显示在这里。')); return; }
     const groups = new Map();
     for (const item of characters) { const ip = materialName(item.ip, '未分组'), collection = materialName(item.collection, '日常图'); if (!groups.has(ip)) groups.set(ip, new Map()); const variants = groups.get(ip); if (!variants.has(collection)) variants.set(collection, []); variants.get(collection).push(item); }
     const params = new URLSearchParams(location.search), ip = params.get('ip') || '', collection = ip ? params.get('collection') || '' : '';
     const breadcrumb = el('nav', 'material-breadcrumb'); breadcrumb.setAttribute('aria-label', '素材位置'); breadcrumb.append(link('角色素材', materialHref())); if (ip) { breadcrumb.append(el('span', '', ' / ')); breadcrumb.append(collection ? link(ip, materialHref(ip)) : el('span', '', ip)); } if (collection) breadcrumb.append(el('span', '', ' / ' + collection));
     const summary = el('div', 'material-section-heading');
     if (!ip) {
-      summary.append(el('h2', '', '选择一个 IP'), el('p', 'meta', `${groups.size} 个 IP · 先选 IP，再看素材分类`));
+      summary.append(el('h2', '', '选择人物或 IP'), el('p', 'meta', `${groups.size} 个文件夹 · 打开后查看素材分类`));
       const grid = el('div', 'ip-grid');
       for (const [name, variants] of groups) { const count = [...variants.values()].reduce((sum, rows) => sum + rows.length, 0), card = link('', materialHref(name), 'ip-card'); card.append(el('span', 'ip-symbol', '✳'), el('h3', '', name), el('p', '', `${variants.size} 个分类 · ${count} 份素材`), el('span', 'ip-open', '查看分类 →')); grid.append(card); }
       root.replaceChildren(breadcrumb, summary, grid); return;
     }
-    const variants = groups.get(ip); if (!variants) { root.replaceChildren(breadcrumb, empty('没有找到这个 IP。', '返回 IP 列表，选择已保存的素材。', materialHref(), '返回 IP 列表 →')); return; }
+    const variants = groups.get(ip); if (!variants) { root.replaceChildren(breadcrumb, empty('没有找到这个素材文件夹。', '返回素材库，选择已保存的人物或 IP。', materialHref(), '返回素材库 →')); return; }
     if (!collection) {
-      const preferred = ['日常图', '万圣节图', '场景素材'], rank = name => preferred.includes(name) ? preferred.indexOf(name) : preferred.length, names = [...variants.keys()].sort((a, b) => rank(a) - rank(b));
-      summary.append(el('h2', '', ip), el('p', 'meta', `${variants.size} 个素材分类 · 点击分类查看图片`));
+      const preferred = ['日常图', '万圣节图', '图片', '引导视频', '情绪视频', '角色主页', '轻互动', '音色', '场景素材'], rank = name => preferred.includes(name) ? preferred.indexOf(name) : preferred.length, names = [...variants.keys()].sort((a, b) => rank(a) - rank(b));
+      summary.append(el('h2', '', ip), el('p', 'meta', `${variants.size} 个素材分类 · 点击分类查看文件`));
       const grid = el('div', 'ip-grid variant-grid');
-      for (const name of names) { const card = link('', materialHref(ip, name), 'variant-card'); card.append(el('span', 'ip-symbol', '▱'), el('h3', '', name), el('p', '', `${variants.get(name).length} 份素材`), el('span', 'ip-open', '查看图片 →')); grid.append(card); }
-      root.replaceChildren(breadcrumb, summary, grid, link('← 返回 IP 列表', materialHref(), 'button material-back')); return;
+      for (const name of names) { const card = link('', materialHref(ip, name), 'variant-card'); card.append(el('span', 'ip-symbol', '▱'), el('h3', '', name), el('p', '', `${variants.get(name).length} 份素材`), el('span', 'ip-open', '查看文件 →')); grid.append(card); }
+      root.replaceChildren(breadcrumb, summary, grid, link('← 返回素材库', materialHref(), 'button material-back')); return;
     }
-    const items = variants.get(collection); if (!items) { root.replaceChildren(breadcrumb, empty('没有找到这个素材分类。', '返回当前 IP，选择已保存的素材分类。', materialHref(ip), '返回素材分类 →')); return; }
-    summary.append(el('h2', '', collection), el('p', 'meta', `${items.length} 份素材 · 保留原始名称与完整画面`));
+    const items = variants.get(collection); if (!items) { root.replaceChildren(breadcrumb, empty('没有找到这个素材分类。', '返回当前文件夹，选择已保存的素材分类。', materialHref(ip), '返回素材分类 →')); return; }
+    summary.append(el('h2', '', collection), el('p', 'meta', `${items.length} 份素材 · 保留原始名称与文件`));
     const grid = el('div', 'role-assets-grid');
     for (const item of items) {
-      const card = el('article', 'role-asset-card'), name = materialName(item.name, '未命名素材'), filename = materialName(item.filename), image = mediaUrl(item.image_url, 'image'), scene = item.asset_kind === 'scene', displayOnly = DISPLAY_ONLY_KINDS.has(item.asset_kind), frame = el('div', 'role-asset-frame');
-      if (image) { const preview = link('', image, 'role-image-link'), img = el('img'); img.src = image; img.alt = ip + ' · ' + name; img.loading = 'lazy'; img.decoding = 'async'; preview.setAttribute('aria-label', '查看 ' + ip + ' / ' + name + ' 原图'); preview.append(img); frame.append(preview); } else frame.append(el('p', 'meta', '图片地址待确认'));
+      const card = el('article', 'role-asset-card'), name = materialName(item.name, '未命名素材'), filename = materialName(item.filename), media = materialMedia(item), scene = item.asset_kind === 'scene', displayOnly = DISPLAY_ONLY_KINDS.has(item.asset_kind) || media?.kind === 'video' || media?.kind === 'audio', frame = el('div', 'role-asset-frame');
+      if (media?.kind === 'image') {
+        const preview = link('', media.url, 'role-image-link'), img = el('img'); img.src = media.url; img.alt = ip + ' · ' + name; img.loading = 'lazy'; img.decoding = 'async'; preview.setAttribute('aria-label', '查看 ' + ip + ' / ' + name + ' 原图'); preview.append(img); frame.append(preview);
+      } else if (media) {
+        const player = el(media.kind); player.src = media.url; player.controls = true; player.preload = 'none'; player.setAttribute('aria-label', ip + ' · ' + name);
+        if (media.kind === 'video') player.playsInline = true;
+        else { frame.className += ' role-audio-frame'; const symbol = el('span', 'role-audio-symbol', '♫'); symbol.setAttribute('aria-hidden', 'true'); frame.append(symbol); }
+        const failure = el('p', 'meta role-media-error', '暂时无法播放，请打开原文件。'); failure.hidden = true; player.addEventListener('error', () => { failure.hidden = false; });
+        player.addEventListener('play', () => { for (const other of root.querySelectorAll('audio, video')) if (other !== player) other.pause(); }); frame.append(player, failure);
+      } else frame.append(el('p', 'meta', '素材地址待确认'));
       const body = el('div', 'role-asset-body'); body.append(el('h3', '', name)); if (filename) body.append(el('p', 'role-filename', filename)); const characterGroup = materialName(item.character_group); if (characterGroup) body.append(el('p', 'meta role-character-group', characterGroup));
       const labels = el('div', 'role-asset-labels');
       if (scene) labels.append(el('span', '', '场景素材'), el('span', '', '仅展示'));
-      else { if (ASSET_KINDS[item.asset_kind]) labels.append(el('span', '', ASSET_KINDS[item.asset_kind])); labels.append(el('span', '', MATERIALS[item.material_group] || MATERIALS.unknown), el('span', '', CASTS[item.cast_type] || CASTS.unknown), el('span', item.enabled === true && !displayOnly ? 'enabled' : '', displayOnly ? '仅展示' : item.enabled === true ? '已启用匹配' : '尚未启用匹配')); } body.append(labels);
-      if (image) body.append(link('查看原图 ↗', image, 'text-link')); card.append(frame, body); grid.append(card);
+      else { if (media?.kind === 'video' || media?.kind === 'audio') labels.append(el('span', '', media.label)); else if (ASSET_KINDS[item.asset_kind]) labels.append(el('span', '', ASSET_KINDS[item.asset_kind])); labels.append(el('span', '', MATERIALS[item.material_group] || MATERIALS.unknown), el('span', '', CASTS[item.cast_type] || CASTS.unknown), el('span', item.enabled === true && !displayOnly ? 'enabled' : '', displayOnly ? '仅展示' : item.enabled === true ? '已启用匹配' : '尚未启用匹配')); } body.append(labels);
+      if (media) body.append(link(media.openLabel, media.url, 'text-link')); card.append(frame, body); grid.append(card);
     }
     root.replaceChildren(breadcrumb, summary, grid, link('← 返回素材分类', materialHref(ip), 'button material-back'));
   }
@@ -255,7 +278,7 @@
   async function navigate(href, push = true) {
     const url = new URL(href, location.href), name = url.pathname.split('/').pop(); if (url.origin !== location.origin || !PAGES[name] || navigating) return;
     navigating = true;
-    try { const response = await fetch(url.href.split('#')[0], { credentials: 'omit', redirect: 'error' }); if (!response.ok) throw new Error(); const raw = await response.text(); if (raw.length > 200000) throw new Error(); const doc = new DOMParser().parseFromString(raw, 'text/html'); if (doc.body.dataset.page !== PAGES[name]) throw new Error(); for (const script of doc.body.querySelectorAll('script')) script.remove(); for (const video of document.querySelectorAll('video')) video.pause(); if (document.body.dataset.page !== 'settings') returnTo = location.pathname + location.search; document.body.replaceWith(document.importNode(doc.body, true)); document.title = doc.title; if (push) history.pushState(null, '', url.href); selectedId = new URLSearchParams(url.search).get('item') || ''; lastReview = ''; renderPage(); window.scrollTo(0, 0); const heading = document.querySelector('h1'); heading?.setAttribute('tabindex', '-1'); heading?.focus({ preventScroll: true }); } catch { notify('页面暂时无法打开，请稍后再试。', 'error'); } finally { navigating = false; }
+    try { const response = await fetch(url.href.split('#')[0], { credentials: 'omit', redirect: 'error' }); if (!response.ok) throw new Error(); const raw = await response.text(); if (raw.length > 200000) throw new Error(); const doc = new DOMParser().parseFromString(raw, 'text/html'); if (doc.body.dataset.page !== PAGES[name]) throw new Error(); for (const script of doc.body.querySelectorAll('script')) script.remove(); for (const video of document.querySelectorAll('audio, video')) video.pause(); if (document.body.dataset.page !== 'settings') returnTo = location.pathname + location.search; document.body.replaceWith(document.importNode(doc.body, true)); document.title = doc.title; if (push) history.pushState(null, '', url.href); selectedId = new URLSearchParams(url.search).get('item') || ''; lastReview = ''; renderPage(); window.scrollTo(0, 0); const heading = document.querySelector('h1'); heading?.setAttribute('tabindex', '-1'); heading?.focus({ preventScroll: true }); } catch { notify('页面暂时无法打开，请稍后再试。', 'error'); } finally { navigating = false; }
   }
   document.addEventListener('click', event => {
     const anchor = event.target.closest('a[data-workspace]'); if (anchor && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && event.button === 0) { event.preventDefault(); navigate(anchor.href); return; }
