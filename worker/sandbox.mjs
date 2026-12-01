@@ -19,6 +19,8 @@ const VIEWER_SECONDS = 30 * 86400;
 const STATE_SECONDS = 600;
 const SESSION_SECONDS = 1800;
 const MAX_VIDEO = 8 * 1024 * 1024;
+const FILM_HASH = /^[a-f0-9]{64}$/;
+const PAGES = 'https://yjr927.github.io/idore_tools/';
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
@@ -185,13 +187,17 @@ function configured(env) {
 }
 
 async function start(url, env) {
+  const film = url.searchParams.get('film');
+  if (url.searchParams.has('film') && (url.searchParams.getAll('film').length !== 1 || !FILM_HASH.test(film || ''))) {
+    return problem(400, 'Choose an archived film before connecting TikTok.');
+  }
   const nonce = random();
   const expires = Date.now() + STATE_SECONDS * 1000;
   const authorization = new URL('https://www.tiktok.com/v2/auth/authorize/');
   authorization.search = new URLSearchParams({client_key:env.TIKTOK_CLIENT_KEY, scope:SCOPES.join(','),
     response_type:'code', redirect_uri:url.origin + CALLBACK, state:nonce}).toString();
-  const gallery = url.searchParams.get('return') === 'gallery';
-  const value = await seal(env, STATE, {nonce, origin:url.origin, gallery, exp:expires});
+  const gallery = !film && url.searchParams.get('return') === 'gallery';
+  const value = await seal(env, STATE, {nonce, origin:url.origin, gallery, film:film || null, exp:expires});
   return cookie(redirect(authorization.href), STATE, value, STATE_SECONDS);
 }
 
@@ -247,8 +253,9 @@ async function callback(request, url, env) {
     await inside(actor(env, 'session:' + sid), 'grant', {box, exp});
     stage = 'browser session cookie';
     const session = await seal(env, SESSION, {sid, csrf:random(), origin:url.origin, exp});
-    const response = finish(cookie(redirect(auth.gallery ? GALLERY : HOME), SESSION, session, ttl));
-    if (auth.gallery) {
+    const destination = FILM_HASH.test(auth.film || '') ? HOME + '?film=' + auth.film : auth.gallery ? GALLERY : HOME;
+    const response = finish(cookie(redirect(destination), SESSION, session, ttl));
+    if (auth.gallery || FILM_HASH.test(auth.film || '')) {
       const viewer = await seal(env, VIEWER, {account:grant.account, display:grant.display, csrf:random(), origin:url.origin,
         exp:Date.now() + VIEWER_SECONDS * 1000});
       cookie(response, VIEWER, viewer, VIEWER_SECONDS);
@@ -432,7 +439,7 @@ async function landing(env, auth, clipHash, isKai) {
       (row.stage === 'init_only' || row.state === 'uncertain' && !row.publishId && !row.stage);
     const message = beforeTransfer ? 'Upload initialization. No video bytes were sent.' : states[row.state] || states.uncertain;
     const reason = Object.hasOwn(rejectionReason, row.reason) ? rejectionReason[row.reason] : '';
-    actions += `<p role="status">${escape(message)} ${escape(row.detail || '')} ${escape(reason)} ${escape(row.checkDetail || '')}</p>`;
+    actions += `<p role="status">${escape(message)} ${escape(row.detail || '')} ${escape(reason)} ${escape(row.checkDetail || '')}</p>${receiptTimes(row)}`;
   }
   if (canReserve(row, session.sid, isKai)) {
     if (isKai) actions += `<form method="post" action="${HOME}/upload">${fields}
@@ -451,6 +458,77 @@ async function landing(env, auth, clipHash, isKai) {
   // Form navigations need an Origin header for the same-origin check on POST.
   preview.headers.set('Referrer-Policy', 'same-origin');
   return preview;
+}
+
+async function manualFilm(hash) {
+  if (!FILM_HASH.test(hash || '')) return null;
+  return (await listFilms()).find(film => film.hash === hash && film.manualEligible === true) || null;
+}
+
+function receiptTimes(row) {
+  const fields = [['startedAt','Upload started'], ['acceptedAt','Video accepted'],
+    ['deliveredAt','Inbox delivery confirmed'], ['publishedAt','Published'], ['failedAt','Failed']];
+  const entries = fields.flatMap(([field, label]) => {
+    const value = row[field];
+    if (typeof value !== 'string' || !Number.isFinite(Date.parse(value))) return [];
+    const time = new Date(value).toISOString();
+    return [`<dt>${label}</dt><dd><time datetime="${time}">${time}</time></dd>`];
+  });
+  if (!row.state) return '';
+  return entries.length ? `<dl>${entries.join('')}</dl><p>Times are shown in UTC.</p>` :
+    '<p>This is an existing receipt. Its original time was not recorded; opening this page does not send another video.</p>';
+}
+
+async function filmLanding(env, auth, hash) {
+  const film = await manualFilm(hash);
+  if (!film) return problem(404, 'This archived character video is unavailable for manual delivery.');
+  const reconnect = START + '?film=' + hash;
+  if (!auth) return page('Send an archived video', `<h2>${escape(film.title)}</h2><p>Connect TikTok to preview this video and confirm the destination account.</p><p><a class="action" href="${reconnect}">Connect TikTok</a></p><p><a href="${GALLERY}">Return to the film library</a></p>`);
+  const {session, grant} = auth;
+  const row = await inside(receiptActor(env, grant, hash), 'read');
+  const proof = await seal(env, 'film-review', {hash, bytes:film.bytes, title:film.title, sid:session.sid,
+    account:grant.account, exp:session.exp});
+  const fields = hidden('csrf', session.csrf) + hidden('clip', hash) + hidden('review', proof);
+  let actions = row.state ? `<p role="status">${escape(states[row.state] || states.uncertain)} ${escape(row.detail || '')} ${escape(rejectionReason[row.reason] || '')} ${escape(row.checkDetail || '')}</p>${receiptTimes(row)}` :
+    '<p>This video has not been sent to this connected account.</p>';
+  if (canReserve(row, session.sid, false)) actions += `<form method="post" action="${HOME}/upload">${fields}
+    <label><input type="checkbox" name="confirm" value="inbox" required> I reviewed ${escape(film.title)} and want to send this one video to the TikTok inbox for ${escape(grant.display)}.</label>
+    <button>Send this video to TikTok inbox</button></form>`;
+  if (row.publishId && !['delivered','published','failed'].includes(row.state)) actions += `<form method="post" action="${HOME}/status">${fields}<button>Refresh TikTok status</button></form>`;
+  const media = new URL(film.path.slice(1), PAGES).href;
+  const preview = page('Review a video for TikTok', `<p>Connected TikTok account: <strong>${escape(grant.display)}</strong></p><h2>${escape(film.title)}</h2><video controls playsinline preload="metadata" src="${escape(media)}"></video>${actions}<p>This sends one inbox draft. It does not publish a post or change automatic delivery.</p><p><a href="${GALLERY}">Return to the film library</a> · <a href="${reconnect}">Reconnect TikTok</a></p>`);
+  preview.headers.set('Referrer-Policy', 'same-origin');
+  preview.headers.set('Content-Security-Policy', headers['Content-Security-Policy'].replace("media-src 'self' blob:", "media-src 'self' blob: https://yjr927.github.io"));
+  return preview;
+}
+
+async function filmAction(form, env, auth, isUpload) {
+  const allowed = isUpload ? ['csrf','clip','review','confirm'] : ['csrf','clip','review'];
+  if ([...form.keys()].some(key => !allowed.includes(key)) || form.getAll('review').length !== 1) {
+    return problem(400, 'Use the archived video review form.');
+  }
+  const hash = form.get('clip');
+  const proof = await unseal(env, 'film-review', form.get('review'));
+  if (!proof || proof.hash !== hash || proof.sid !== auth.session.sid || proof.account !== auth.grant.account) {
+    return problem(409, 'The video review expired or changed. Open this film from the library again.');
+  }
+  const film = await manualFilm(hash);
+  if (!film || film.bytes !== proof.bytes || film.title !== proof.title) return problem(409, 'The archived video changed. Review the current film before sending.');
+  const stub = receiptActor(env, auth.grant, hash);
+  if (isUpload) {
+    if (form.getAll('confirm').length !== 1 || form.get('confirm') !== 'inbox') return problem(400, 'Review the video and confirm the destination before sending.');
+    // A prior or concurrent upload remains protected by the durable reservation
+    // in upload(). Do not replace, clear or relabel its receipt to force a send.
+    const existing = await inside(stub, 'read');
+    if (canReserve(existing, auth.session.sid, false)) {
+      let bytes;
+      try { bytes = await readFilm(env, auth.session.origin, film); }
+      catch { return problem(409, 'The archived video could not be verified. Nothing was uploaded.'); }
+      if (bytes.length !== film.bytes || bytes.length > MAX_VIDEO) return problem(409, 'The video size changed. Nothing was uploaded.');
+      await upload(stub, auth.session, auth.grant, {bytes}, false);
+    }
+  } else await status(stub, auth.grant);
+  return redirect(HOME + '?film=' + hash);
 }
 
 function uploadAddress(value) {
@@ -543,6 +621,10 @@ async function action(request, url, env, auth, sampleHash, kai) {
     form = multipart ? await new Response(body, {headers:{'Content-Type':contentType}}).formData() : new URLSearchParams(decoder.decode(body));
   } catch { return problem(400, 'Invalid review form.'); }
   if (form.getAll('csrf').length !== 1 || form.get('csrf') !== auth.session.csrf || form.getAll('clip').length !== 1) return problem(403, 'The review session changed. Open the preview again.');
+  if (form.has('review')) {
+    if (multipart) return problem(415, 'Use the archived video review form.');
+    return filmAction(form, env, auth, isUpload);
+  }
   const clipHash = form.get('clip');
   const isKai = clipHash === kai.hash;
   if (!isKai && clipHash !== sampleHash) return problem(409, 'The clip changed. Review the new preview before continuing.');
@@ -596,6 +678,13 @@ export function createSandboxWorker(clipHash = SANDBOX_CLIP_SHA256, kai = KAI) {
         const auth = await sessionFor(request, url, env);
         if (pathname === FEED || pathname === AUTOMATION) return await galleryRequest(request, url, env, auth);
         if (write) return await action(request, url, env, auth, clipHash, kai);
+        if (url.searchParams.has('film')) {
+          const hash = url.searchParams.get('film');
+          if (url.searchParams.getAll('film').length !== 1 || !FILM_HASH.test(hash || '') || url.searchParams.has('clip')) {
+            return problem(400, 'Choose one archived film from the library.');
+          }
+          return await filmLanding(env, auth, hash);
+        }
         const isKai = url.searchParams.get('clip') !== 'sample';
         return await landing(env, auth, isKai ? kai.hash : clipHash, isKai);
       } catch { return problem(503, 'The sandbox could not complete this request. Return to the preview to check your status.'); }

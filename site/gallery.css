@@ -63,6 +63,7 @@ button, a, summary, video { touch-action: manipulation; }
 .player video { display: block; width: 100%; height: 100%; object-fit: contain; }
 .kind { position: absolute; top: 11px; left: 11px; color: white; background: #352046dd; padding: 4px 9px; border-radius: 999px; font-size: 11px; pointer-events: none; }
 .film-body { padding: 16px 18px; }
+.draft-link { width: 100%; margin-top: 14px; background: #f4eeff; }
 .film-heading { align-items: baseline; margin-bottom: 9px; }
 .film h3 { font-size: 17px; line-height: 1.4; overflow-wrap: anywhere; }
 .film-heading a, summary, .source-link { color: #7045c5; }

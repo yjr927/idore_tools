@@ -315,6 +315,14 @@ function connection() {
 
 function receiptFor(film) { return feed?.connected ? feed.receipts[film.sha] : null; }
 
+function filmDeliveryLink(record, receipt) {
+  const film = normalizeFilm(record);
+  if (!film || film.kind !== 'character') return null;
+  const label = ['delivered', 'published'].includes(receipt?.state) ? '查看投递回执'
+    : receipt ? '查看投递状态' : '发送到 TikTok 草稿';
+  return { href: workerOrigin + '/sandbox/tiktok?film=' + film.sha, label };
+}
+
 function filmStatus(film) {
   const receipt = receiptFor(film);
   if (receipt) return receiptLabels[receipt.state];
@@ -360,10 +368,10 @@ function cardFor(film) {
     video.addEventListener('play', () => {
       for (const other of $('#gallery-grid').querySelectorAll('video')) if (other !== video) other.pause();
     });
-    const notes = node('div', 'notes');
-    body.append(heading, state, times, notes, error);
+    const notes = node('div', 'notes'), delivery = node('a', 'control draft-link');
+    body.append(heading, state, times, notes, delivery, error);
     card.append(player, body);
-    saved = { card, video, title, download, state, times, notes };
+    saved = { card, video, title, download, state, times, notes, delivery };
     cardCache.set(film.sha, saved);
   }
   saved.video.setAttribute('aria-label', film.title);
@@ -373,6 +381,13 @@ function cardFor(film) {
   saved.state.textContent = label;
   saved.state.className = 'state ' + tone;
   const receipt = receiptFor(film);
+  const delivery = filmDeliveryLink(film.record, receipt);
+  saved.delivery.hidden = !delivery;
+  if (delivery) {
+    saved.delivery.href = delivery.href;
+    saved.delivery.textContent = delivery.label;
+    saved.delivery.setAttribute('aria-label', delivery.label + ' · ' + film.title);
+  } else saved.delivery.removeAttribute('href');
   const times = [timelineRow(film.archivedOnly ? '归档时间' : '生成完成', film.created)];
   if (receipt?.startedAt) times.push(timelineRow('开始投递', receipt.startedAt));
   if (receipt?.acceptedAt) times.push(timelineRow('上传接收确认', receipt.acceptedAt));

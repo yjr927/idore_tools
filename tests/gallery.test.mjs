@@ -13,8 +13,8 @@ const context = vm.createContext({
   window: {addEventListener() {}}, setInterval() {}
 });
 vm.runInContext(readFileSync(new URL('../site/gallery.js', import.meta.url), 'utf8'), context);
-const {dailyOutput, validFilms, referenceBlocker, validNamedSchedule, namedStatus} =
-  vm.runInContext('({dailyOutput, validFilms, referenceBlocker, validNamedSchedule, namedStatus})', context);
+const {dailyOutput, validFilms, referenceBlocker, validNamedSchedule, namedStatus, filmDeliveryLink} =
+  vm.runInContext('({dailyOutput, validFilms, referenceBlocker, validNamedSchedule, namedStatus, filmDeliveryLink})', context);
 
 function film(char, stamp, method = 'agent_motion') {
   const sha256 = char.repeat(64);
@@ -22,6 +22,26 @@ function film(char, stamp, method = 'agent_motion') {
   return {id, sha256, kind: 'character', generation_method: method,
     video_path: 'generated/' + id + '.mp4', generated_at: stamp};
 }
+
+test('manual delivery opens a fixed single-film preview only for a valid character film', () => {
+  const record = film('a', '2026-11-22T05:00:00Z', 'original_character_edit');
+  const action = filmDeliveryLink(record, null);
+  const url = new URL(action.href);
+  assert.equal(url.origin, 'https://idore-tools.yjr927.workers.dev');
+  assert.equal(url.pathname, '/sandbox/tiktok');
+  assert.deepEqual([...url.searchParams], [['film', record.sha256]]);
+  assert.equal(action.label, '发送到 TikTok 草稿');
+  for (const state of ['processing', 'reserved', 'uncertain', 'rejected', 'failed']) {
+    assert.equal(filmDeliveryLink(record, {state}).label, '查看投递状态');
+  }
+  for (const state of ['delivered', 'published']) {
+    assert.equal(filmDeliveryLink(record, {state}).label, '查看投递回执');
+  }
+  assert.equal(filmDeliveryLink({...record, kind:'api_test'}, null), null);
+  assert.equal(filmDeliveryLink({...record, video_path:'https://untrusted.test/video.mp4'}, null), null);
+  assert.equal(filmDeliveryLink({...record, id:'video-wrong'}, null), null);
+  assert.equal(filmDeliveryLink({...record, sha256:'a'.repeat(63)}, null), null);
+});
 
 test('daily goal counts distinct completed films on the New York day and only confirmed delivery', () => {
   const day = Date.parse('2026-11-23T02:00:00Z');

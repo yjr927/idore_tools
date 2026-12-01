@@ -484,6 +484,183 @@ function coordinator(h) {
   return [...h.objects].find(([key]) => key.startsWith('automation:'))[1];
 }
 
+const archivedPage = landing + '?film=' + clipHash;
+function archivedFilm(overrides = {}) {
+  return film({title:'Beckett Hale · The dress code', generation_method:'original_character_edit',
+    created_at:'2026-11-22T12:00:00Z', bytes:clip.length, ...overrides});
+}
+
+async function archivedConnect(h) {
+  const started = await h.visit('/auth/tiktok/start?film=' + clipHash);
+  const state = new URL(started.headers.get('Location')).searchParams.get('state');
+  const callback = await h.complete(state);
+  assert.equal(callback.status, 303);
+  assert.equal(callback.headers.get('Location'), archivedPage);
+}
+
+async function archivedReview(h, connect = true) {
+  if (connect) await archivedConnect(h);
+  const response = await h.visit(archivedPage);
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  const fields = Object.fromEntries([...html.matchAll(/<input type="hidden" name="(\w+)" value="([^"]+)"/g)]
+    .map(([,name,value]) => [name,value]));
+  assert.ok(fields.csrf && fields.review);
+  assert.equal(fields.clip, clipHash);
+  return {...fields, confirm:'inbox'};
+}
+
+function archivedPost(h, fields, route = 'upload', requestOrigin = origin) {
+  const form = new URLSearchParams(fields);
+  if (route === 'status') form.delete('confirm');
+  return h.visit(landing + '/' + route, {method:'POST', form, requestOrigin});
+}
+
+test('manual archive review preserves the chosen film through login and rejects ambiguous selections', async t => {
+  const h = fixture(t, {archive:{items:[archivedFilm()]}});
+  for (const query of ['film=short', 'film=' + clipHash.toUpperCase(), 'film=' + clipHash + '&film=' + clipHash]) {
+    assert.equal((await h.visit('/auth/tiktok/start?' + query)).status, 400);
+    assert.equal((await h.visit(landing + '?' + query)).status, 400);
+  }
+  assert.equal((await h.visit(archivedPage + '&clip=sample')).status, 400);
+  const anonymous = await (await h.visit(archivedPage)).text();
+  assert.ok(anonymous.includes('/auth/tiktok/start?film=' + clipHash));
+  assert.doesNotMatch(anonymous, /action=".*\/upload"/);
+  await archivedReview(h);
+  const preview = await h.visit(archivedPage);
+  const html = await preview.text();
+  assert.match(html, /Sandbox Tester|Beckett Hale/);
+  assert.ok(html.includes('src="https://yjr927.github.io/idore_tools/generated/video-' + clipHash.slice(0,24) + '.mp4"'));
+  assert.match(preview.headers.get('Content-Security-Policy'), /media-src 'self' blob: https:\/\/yjr927\.github\.io;/);
+  assert.equal(h.callsTo(initPath).length, 0);
+  assert.equal(h.cookies.has('__Host-idore-tt-viewer'), true);
+  assert.equal([...h.objects.keys()].some(key => key.startsWith('automation:')), false);
+});
+
+test('manual delivery requires a bounded archived character record and never accepts a supplied media URL', async t => {
+  const archive = {items:[]};
+  const h = fixture(t, {archive});
+  for (const item of [archivedFilm({kind:'api_test'}), archivedFilm({bytes:undefined}),
+    archivedFilm({bytes:8*1024*1024+1}), archivedFilm({bytes:11}), archivedFilm({bytes:24.5}),
+    archivedFilm({video_path:'https://attacker.example/video.mp4'}), archivedFilm({sha256:'f'.repeat(64)})]) {
+    archive.items = [item];
+    assert.equal((await h.visit(archivedPage)).status, 404);
+  }
+  archive.items = [archivedFilm()];
+  const fields = await archivedReview(h);
+  assert.equal((await archivedPost(h, {...fields,url:'https://attacker.example/video.mp4'})).status, 400);
+  assert.equal(h.callsTo(initPath).length, 0);
+  assert.equal(h.calls.some(call => call.url.host === 'attacker.example'), false);
+});
+
+test('manual archive upload binds confirmation, origin, CSRF, session and the reviewed manifest', async t => {
+  const archive = {items:[archivedFilm()]};
+  const h = fixture(t, {archive});
+  const fields = await archivedReview(h);
+  assert.equal((await archivedPost(h, fields, 'upload', 'https://attacker.example')).status, 403);
+  assert.equal((await archivedPost(h, {...fields,csrf:'invalid'})).status, 403);
+  assert.equal((await archivedPost(h, {...fields,confirm:''})).status, 400);
+  assert.equal((await archivedPost(h, {...fields,review:fields.review + 'x'})).status, 409);
+  assert.equal((await archivedPost(h, {...fields,clip:'f'.repeat(64)})).status, 409);
+  assert.equal((await h.post('upload', fields)).status, 415);
+  const duplicate = new URLSearchParams(fields);
+  duplicate.append('review',fields.review);
+  assert.equal((await h.visit(landing + '/upload', {method:'POST',form:duplicate})).status, 400);
+  for (const changes of [{kind:'api_test'}, {bytes:clip.length + 1}, {title:'Different film'}]) {
+    archive.items = [archivedFilm(changes)];
+    assert.equal((await archivedPost(h, fields)).status, 409);
+  }
+  archive.items = [archivedFilm()];
+  const renewed = await archivedReview(h);
+  // Even a valid proof from the preceding session cannot be combined with the new CSRF token.
+  assert.equal((await archivedPost(h, {...fields,csrf:renewed.csrf})).status, 409);
+  assert.equal(h.callsTo(initPath).length, 0);
+  assert.equal(h.calls.some(call => call.method === 'PUT'), false);
+});
+
+test('manual archive upload verifies MP4 bytes, full SHA and exact declared size before TikTok initialization', async t => {
+  const archive = {items:[archivedFilm()]};
+  const h = fixture(t, {archive});
+  const fields = await archivedReview(h);
+  archive.bytes = Buffer.from(clip);
+  archive.bytes[archive.bytes.length - 1] ^= 1;
+  assert.equal((await archivedPost(h, fields)).status, 409);
+  archive.bytes = Buffer.from('not an mp4 file');
+  assert.equal((await archivedPost(h, fields)).status, 409);
+  delete archive.bytes;
+  archive.items = [archivedFilm({bytes:clip.length + 1})];
+  const wrongSize = await archivedReview(h, false);
+  assert.equal((await archivedPost(h, wrongSize)).status, 409);
+  assert.equal(h.callsTo(initPath).length, 0);
+  assert.equal(h.calls.some(call => call.method === 'PUT'), false);
+});
+
+test('one confirmed old original film is uploaded once and the receipt exposes actual delivery times', async t => {
+  const h = fixture(t, {archive:{items:[archivedFilm()]}});
+  const fields = await archivedReview(h);
+  const since = Date.now();
+  const responses = await Promise.all([archivedPost(h, fields),archivedPost(h, fields)]);
+  assert.ok(responses.every(response => response.status === 303 && response.headers.get('Location') === archivedPage));
+  assert.equal(h.callsTo(initPath).length, 1);
+  const puts = h.calls.filter(call => call.method === 'PUT');
+  assert.equal(puts.length, 1);
+  assert.equal(createHash('sha256').update(puts[0].bytes).digest('hex'), clipHash);
+  assert.equal(puts[0].headers.get('Authorization'), null);
+  const init = JSON.parse(h.callsTo(initPath)[0].text);
+  assert.equal(init.source_info.source, 'FILE_UPLOAD');
+  assert.equal(init.source_info.video_size, clip.length);
+  const accepted = await (await h.visit(archivedPage)).text();
+  assert.match(accepted, /TikTok is processing/);
+  assert.doesNotMatch(accepted, /Delivered to TikTok inbox|action="\/sandbox\/tiktok\/upload"/);
+  assert.equal((await archivedPost(h, fields,'status')).status, 303);
+  const result = await (await h.visit(archivedPage)).text();
+  assert.match(result, /Delivered to TikTok inbox|Inbox delivery confirmed/);
+  const times = [...result.matchAll(/<time datetime="([^"]+)"/g)].map(([,value]) => Date.parse(value));
+  assert.ok(times.length >= 3 && times.every(time => time >= since && time <= Date.now()));
+  await archivedPost(h, fields);
+  await archivedConnect(h);
+  assert.doesNotMatch(await (await h.visit(archivedPage)).text(), /action="\/sandbox\/tiktok\/upload"/);
+  assert.equal((await archivedPost(h, fields)).status, 403);
+  assert.equal(h.callsTo(initPath).length, 1);
+  assert.equal(h.calls.filter(call => call.method === 'PUT').length, 1);
+  assert.equal([...h.objects.keys()].some(key => key.startsWith('automation:')), false);
+  for (const secret of [openId,accessToken,clientSecret,uploadUrl,'fake-ignored-refresh-token']) assert.ok(!result.includes(secret));
+});
+
+test('manual sending preserves automation enrollment and does not enroll the old archive', async t => {
+  const h = fixture(t, {archive:{items:[archivedFilm()]}});
+  const {csrf} = await openGallery(h);
+  await setAutomation(h, csrf, '1');
+  const agent = coordinator(h);
+  const before = await agent.storage.get('automation');
+  const fields = await archivedReview(h, false);
+  await archivedPost(h, fields);
+  await archivedPost(h, fields, 'status');
+  assert.deepEqual(await agent.storage.get('automation'), before);
+  await agent.alarm();
+  assert.equal(h.callsTo(initPath).length, 1);
+  assert.deepEqual(await agent.storage.get('watches'), {});
+});
+
+test('uncertain manual uploads are never retried and historical receipt times remain unknown', async t => {
+  const h = fixture(t, {archive:{items:[archivedFilm()]},dropInitResponse:true});
+  const fields = await archivedReview(h);
+  await archivedPost(h, fields);
+  await archivedPost(h, fields);
+  assert.equal(h.callsTo(initPath).length, 1);
+  assert.equal(h.calls.filter(call => call.method === 'PUT').length, 0);
+  assert.doesNotMatch(await (await h.visit(archivedPage)).text(), /action="\/sandbox\/tiktok\/upload"/);
+  const storage = [...h.objects].find(([key]) => key.endsWith(':' + clipHash))[1].storage;
+  const historical = {state:'delivered',sid:'historical-session',attempt:'historical-attempt'};
+  await storage.put('attempt', historical);
+  const html = await (await h.visit(archivedPage)).text();
+  assert.match(html, /original time was not recorded/);
+  assert.doesNotMatch(html, /<time|action="\/sandbox\/tiktok\/upload"/);
+  await archivedPost(h, fields);
+  assert.deepEqual(await storage.get('attempt'), historical);
+  assert.equal(h.callsTo(initPath).length, 1);
+});
+
 test('scheduled drafts are routed only to the assigned authenticated account and once per named slot', async t => {
   const h = fixture(t, {archive:{items:[]}});
   const route = landing + '/feed?destination=2026-11-23';

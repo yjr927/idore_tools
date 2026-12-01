@@ -1,6 +1,7 @@
 const PAGES = 'https://yjr927.github.io/idore_tools/';
 const MANIFEST_LIMIT = 4 * 1024 * 1024;
 const VIDEO_LIMIT = 16 * 1024 * 1024;
+const MANUAL_VIDEO_LIMIT = 8 * 1024 * 1024;
 const HASH = /^[a-f0-9]{64}$/;
 // These slots are independently enrolled for one account in sandbox.mjs.
 const NAMED_REFERENCES = new Map([
@@ -114,6 +115,10 @@ export async function listFilms() {
     films.set(hash, {
       hash, path, title: String(item.title || item.character || 'idore').slice(0, 160), generatedAt,
       autoEligible: Boolean(generatedAt && eligibleRemake(item)),
+      // Manual delivery requires a reviewed archived character film. It does
+      // not make old films eligible for the independent automatic scheduler.
+      ...(item.kind === 'character' && Number.isSafeInteger(item.bytes) &&
+        item.bytes >= 12 && item.bytes <= MANUAL_VIDEO_LIMIT ? {manualEligible:true, bytes:item.bytes} : {}),
       ...(namedSlot ? {namedSlot} : {})
     });
   }
