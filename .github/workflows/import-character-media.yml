@@ -1,0 +1,59 @@
+name: Assemble approved character media originals
+on:
+  push:
+    branches: [main]
+    paths: ['material-upload-parts/20261130/import.json']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: idore-character-media-import-20261130
+  cancel-in-progress: false
+
+jobs:
+  assemble:
+    if: github.repository == 'yjr927/idore_tools' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate archive assembly safeguards
+        run: python3 -m unittest discover -s tests -p 'test_assemble_character_media.py' -v
+      - name: Verify and assemble the planned original videos
+        run: python3 scripts/assemble_character_media.py --stage
+      - name: Save verified originals without overwriting concurrent changes
+        shell: bash
+        run: |
+          set -euo pipefail
+          if git diff --cached --quiet; then
+            echo 'The original media is already archived.'
+            exit 0
+          fi
+          git config user.name 'idore material archive'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Assemble verified character original videos'
+          for attempt in 1 2 3; do
+            if git push origin HEAD:main; then
+              exit 0
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo 'Main changed repeatedly; originals are preserved in this run. Retry after reviewing the branch.'
+              exit 1
+            fi
+            git fetch --deepen=20 origin main
+            if ! git rebase origin/main; then
+              git rebase --abort
+              echo 'Concurrent changes conflict with this import; no force push was attempted.'
+              exit 1
+            fi
+          done

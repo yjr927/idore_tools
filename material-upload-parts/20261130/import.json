@@ -1,0 +1,249 @@
+{
+  "schema_version": 1,
+  "items": [
+    {
+      "path": "material-archive/2026-11-30/Noah/引导视频/037_全天_e2bb0c93-2760-4da1-a3d2-ccfe6453821e.mp4",
+      "sha256": "d8e7dd8e45990f6cb53b092bb0211b9c79d2b6f0483f4dc51352808df11270dd",
+      "bytes": 58040934,
+      "parts": [
+        {
+          "path": "material-upload-parts/20261130/d8e7dd8e45990f6cb53b092bb0211b9c79d2b6f0483f4dc51352808df11270dd/000.part",
+          "sha256": "6bbbfecefcfc85a597331b7e5a9b98183b64731a41a36fbac3b06f597b83dc64",
+          "bytes": 18000000
+        },
+        {
+          "path": "material-upload-parts/20261130/d8e7dd8e45990f6cb53b092bb0211b9c79d2b6f0483f4dc51352808df11270dd/001.part",
+          "sha256": "45fc347cd99a21774f3cbe37acb2423ea287a27f7d7026b5654f5cb2845f6556",
+          "bytes": 18000000
+        },
+        {
+          "path": "material-upload-parts/20261130/d8e7dd8e45990f6cb53b092bb0211b9c79d2b6f0483f4dc51352808df11270dd/002.part",
+          "sha256": "21a5a4b1dfcd7388df1cd063a410cf95095936a33a39163e49961a1c833c1e19",
+          "bytes": 18000000
+        },
+        {
+          "path": "material-upload-parts/20261130/d8e7dd8e45990f6cb53b092bb0211b9c79d2b6f0483f4dc51352808df11270dd/003.part",
+          "sha256": "2d6babd489c3346702bd2264d354bea9abde83d39c2c45413a205f45f934ea6f",
+          "bytes": 4040934
+        }
+      ]
+    },
+    {
+      "path": "material-archive/2026-11-30/Matthew/引导视频/124_全天_5b58c62d-58fc-49bf-9d97-a119ccd19500.mp4",
+      "sha256": "f8872ea405c6ab5b08ddc74c7907a87d4b03d95a8a054957edc237267e2042fd",
+      "bytes": 56005563,
+      "parts": [
+        {
+          "path": "material-upload-parts/20261130/f8872ea405c6ab5b08ddc74c7907a87d4b03d95a8a054957edc237267e2042fd/000.part",
+          "sha256": "2ca300e9e3bcbbf0b62733442159868a0ba444504ae391bcd7afa4589e6f9678",
+          "bytes": 18000000
+        },
+        {
+          "path": "material-upload-parts/20261130/f8872ea405c6ab5b08ddc74c7907a87d4b03d95a8a054957edc237267e2042fd/001.part",
+          "sha256": "ce7e3a2eb1df0d7c8a74f1403601b6cf1b9e12f9542f1f1d5a862143aabe063d",
+          "bytes": 18000000
+        },
+        {
+          "path": "material-upload-parts/20261130/f8872ea405c6ab5b08ddc74c7907a87d4b03d95a8a054957edc237267e2042fd/002.part",
+          "sha256": "ec9821d22be5293e8c375b95a32f65eeffbc4c187744d9ac93ee92c4a951652d",
+          "bytes": 18000000
+        },
+        {
+          "path": "material-upload-parts/20261130/f8872ea405c6ab5b08ddc74c7907a87d4b03d95a8a054957edc237267e2042fd/003.part",
+          "sha256": "aa8dfb269f45be4058dc7e424295ef5a0d37288e81136497b764bc902ffe0c74",
+          "bytes": 2005563
+        }
+      ]
+    },
+    {
+      "path": "material-archive/2026-11-30/Leo/引导视频/110_全天_14a2a62b-5276-4e01-8f14-6f48e1d10fde.mp4",
+      "sha256": "38d3c3bfb7ce2691c8c2a0ceb9adc8905414a9a9f84a6abacd5904421621bc39",
+      "bytes": 47276951,
+      "parts": [
+        {
+          "path": "material-upload-parts/20261130/38d3c3bfb7ce2691c8c2a0ceb9adc8905414a9a9f84a6abacd5904421621bc39/000.part",
+          "sha256": "9e867608969375c40749507eacbccf1fdb79ecf96d957113515c1dc560f2b97f",
+          "bytes": 18000000
+        },
+        {
+          "path": "material-upload-parts/20261130/38d3c3bfb7ce2691c8c2a0ceb9adc8905414a9a9f84a6abacd5904421621bc39/001.part",
+          "sha256": "5ffc552b30214eee314b32adbb6c1041a464a020e6c7accd7fc2f44bf72aa905",
+          "bytes": 18000000
+        },
+        {
+          "path": "material-upload-parts/20261130/38d3c3bfb7ce2691c8c2a0ceb9adc8905414a9a9f84a6abacd5904421621bc39/002.part",
+          "sha256": "8dff73f7a19c52370ee16b22100515b972f14cdd81f7c03a16c74016711c3b48",
+          "bytes": 11276951
+        }
+      ]
+    },
+    {
+      "path": "material-archive/2026-11-30/Jiho/引导视频/052_全天_b8fdbe03-28b1-49b3-b278-9eeb14233df7.mp4",
+      "sha256": "350974b8a433e2c4c265f143bb90f155383a78ef27090bc182c76fba34a66054",
+      "bytes": 43367458,
+      "parts": [
+        {
+          "path": "material-upload-parts/20261130/350974b8a433e2c4c265f143bb90f155383a78ef27090bc182c76fba34a66054/000.part",
+          "sha256": "92b10cdeed17ed90f21a11ba77e8bde4eb770d986acf4d8c8995c105f9e0636a",
+          "bytes": 18000000
+        },
+        {
+          "path": "material-upload-parts/20261130/350974b8a433e2c4c265f143bb90f155383a78ef27090bc182c76fba34a66054/001.part",
+          "sha256": "fe7982cdb47c7fffa9821eb35856344c0398f35fccecc478812b73b78f87d03a",
+          "bytes": 18000000
+        },
+        {
+          "path": "material-upload-parts/20261130/350974b8a433e2c4c265f143bb90f155383a78ef27090bc182c76fba34a66054/002.part",
+          "sha256": "05a71e4a7c5e5098e13426e9aedcac14a9628663e73d578d18590a4fcc0436d7",
+          "bytes": 7367458
+        }
+      ]
+    },
+    {
+      "path": "material-archive/2026-11-30/Chen/引导视频/152_全天_c036986b-f136-4f11-8e5c-e8f7cb593c12.mp4",
+      "sha256": "2baa1384f5393fe7d4cf6219f1fb88db540a4fa36c543511a1cdc5b05ed3f0d3",
+      "bytes": 42878496,
+      "parts": [
+        {
+          "path": "material-upload-parts/20261130/2baa1384f5393fe7d4cf6219f1fb88db540a4fa36c543511a1cdc5b05ed3f0d3/000.part",
+          "sha256": "31792838881271230d6a94ad5e9d695f5fbdd3f42fe8fe6c288a1a8e45164814",
+          "bytes": 18000000
+        },
+        {
+          "path": "material-upload-parts/20261130/2baa1384f5393fe7d4cf6219f1fb88db540a4fa36c543511a1cdc5b05ed3f0d3/001.part",
+          "sha256": "e97a259edd1b29066b9837fb52d8aa81a09f35dd71cc7d67577a45618c81d6c0",
+          "bytes": 18000000
+        },
+        {
+          "path": "material-upload-parts/20261130/2baa1384f5393fe7d4cf6219f1fb88db540a4fa36c543511a1cdc5b05ed3f0d3/002.part",
+          "sha256": "f89fe783408fcf95ad8e492b0828c9d4b2836ba16827332762151fb8c534b8c0",
+          "bytes": 6878496
+        }
+      ]
+    },
+    {
+      "path": "material-archive/2026-11-30/Jett/引导视频/022_全天_185eeff1-c148-47b5-8245-407246858df8.mp4",
+      "sha256": "f3f9c2e1891f78977a1994f11a6cb69773449fbc7b98aa63ede5101f7bb3b569",
+      "bytes": 36213020,
+      "parts": [
+        {
+          "path": "material-upload-parts/20261130/f3f9c2e1891f78977a1994f11a6cb69773449fbc7b98aa63ede5101f7bb3b569/000.part",
+          "sha256": "d916d9cd40b8922e9680e5b192cf5d6c7c31a3022b85ec559ae3ad68cc688bfa",
+          "bytes": 18000000
+        },
+        {
+          "path": "material-upload-parts/20261130/f3f9c2e1891f78977a1994f11a6cb69773449fbc7b98aa63ede5101f7bb3b569/001.part",
+          "sha256": "5f6e82cb7c4b00eb9cc170a272a54ea64832c0b8fb5b7c3bedd517e4af5eb829",
+          "bytes": 18000000
+        },
+        {
+          "path": "material-upload-parts/20261130/f3f9c2e1891f78977a1994f11a6cb69773449fbc7b98aa63ede5101f7bb3b569/002.part",
+          "sha256": "3e8df4596522ac18848898c02421b1bb41706d561f4d474ad30b4ff223826506",
+          "bytes": 213020
+        }
+      ]
+    },
+    {
+      "path": "material-archive/2026-11-30/Elio/引导视频/096_全天_c36074c0-f85b-4d88-a74f-9f1af8495519.mp4",
+      "sha256": "e8cae40fe41f594056d81af2c75746a2c420d288652faa180bc4c7ad5e68615f",
+      "bytes": 34549371,
+      "parts": [
+        {
+          "path": "material-upload-parts/20261130/e8cae40fe41f594056d81af2c75746a2c420d288652faa180bc4c7ad5e68615f/000.part",
+          "sha256": "4e09ec079578d3f97754ec69a1f06bdcf10d91c7a019f6bdbb118c58e554e996",
+          "bytes": 18000000
+        },
+        {
+          "path": "material-upload-parts/20261130/e8cae40fe41f594056d81af2c75746a2c420d288652faa180bc4c7ad5e68615f/001.part",
+          "sha256": "26e60480fd3107c601187732d6c42c4e5c281fd440aa46b92d86c6ab351fea01",
+          "bytes": 16549371
+        }
+      ]
+    },
+    {
+      "path": "material-archive/2026-11-30/Zen/引导视频/166_全天_8e212d67-20db-4f61-bd80-0ad2be0606f0.mp4",
+      "sha256": "ca7fa757cccd95d2d51e9d78d75a8bb91f34dc6e2db7787489eb4ecbe66f57a1",
+      "bytes": 32595386,
+      "parts": [
+        {
+          "path": "material-upload-parts/20261130/ca7fa757cccd95d2d51e9d78d75a8bb91f34dc6e2db7787489eb4ecbe66f57a1/000.part",
+          "sha256": "d9b2233ebd0e1c22cd801bf1bca93a4b6be4f5c6884a1f62bc035aa6cb075285",
+          "bytes": 18000000
+        },
+        {
+          "path": "material-upload-parts/20261130/ca7fa757cccd95d2d51e9d78d75a8bb91f34dc6e2db7787489eb4ecbe66f57a1/001.part",
+          "sha256": "c6aeef0377d3acd5d42d4d86a485ebddd5e032664513fe610c318fdd8aa41b82",
+          "bytes": 14595386
+        }
+      ]
+    },
+    {
+      "path": "material-archive/2026-11-30/Ren/引导视频/082_全天_2ff6b23e-3189-4d8a-8119-5096857c035e.mp4",
+      "sha256": "4470e3ab9f35d28c0bf0a706301ddfa38d5c10632c1d63a77e7de894d09d5bf5",
+      "bytes": 32543177,
+      "parts": [
+        {
+          "path": "material-upload-parts/20261130/4470e3ab9f35d28c0bf0a706301ddfa38d5c10632c1d63a77e7de894d09d5bf5/000.part",
+          "sha256": "038b6832b742b96966c7d40608cfc6090fab9ce5f053ef677e1625100fe4344b",
+          "bytes": 18000000
+        },
+        {
+          "path": "material-upload-parts/20261130/4470e3ab9f35d28c0bf0a706301ddfa38d5c10632c1d63a77e7de894d09d5bf5/001.part",
+          "sha256": "0761f87257442339d7d612a10be46cab974250e9c90403390c7766f7308533d2",
+          "bytes": 14543177
+        }
+      ]
+    },
+    {
+      "path": "material-archive/2026-11-30/Kai/引导视频/067_全天_0ecaaec3-3ef3-47ed-9529-812ee289f5ea.mp4",
+      "sha256": "5b63885c131e39cb90c9ca0244b521b3e2f8f87cfc3a8a440836413f7e639ebf",
+      "bytes": 26774767,
+      "parts": [
+        {
+          "path": "material-upload-parts/20261130/5b63885c131e39cb90c9ca0244b521b3e2f8f87cfc3a8a440836413f7e639ebf/000.part",
+          "sha256": "a85766ea508b4fa2232d0d1163ef6b13b2d72fcd701ff2f559f309c439f45faf",
+          "bytes": 18000000
+        },
+        {
+          "path": "material-upload-parts/20261130/5b63885c131e39cb90c9ca0244b521b3e2f8f87cfc3a8a440836413f7e639ebf/001.part",
+          "sha256": "3e387301fa6ab2151a45665d856681e29442f30419db4ce9c90bcac329659988",
+          "bytes": 8774767
+        }
+      ]
+    },
+    {
+      "path": "material-archive/2026-11-30/Lumen/引导视频/009_全天_a83060ed-2fa2-48ef-a66e-5d98fb92ab55.mp4",
+      "sha256": "ba12543df1ef49084572fe11e78e56665f7a1f3c1af245fb5fd6d7871a73c0fc",
+      "bytes": 23479281,
+      "parts": [
+        {
+          "path": "material-upload-parts/20261130/ba12543df1ef49084572fe11e78e56665f7a1f3c1af245fb5fd6d7871a73c0fc/000.part",
+          "sha256": "df34635f158e22e1b13cd8e9560c96e2432e4a5be63f47ffba01b4868ffadffa",
+          "bytes": 18000000
+        },
+        {
+          "path": "material-upload-parts/20261130/ba12543df1ef49084572fe11e78e56665f7a1f3c1af245fb5fd6d7871a73c0fc/001.part",
+          "sha256": "6a718a50cb9af7b8a64ed9b5b34ddc82e27932ad7374681a6e0d34dff201eb4c",
+          "bytes": 5479281
+        }
+      ]
+    },
+    {
+      "path": "material-archive/2026-11-30/Mori/引导视频/009_全天_a3421bee-d34f-4b91-9e98-e040ff0921ee.mp4",
+      "sha256": "061f0d00239832e4eb0ad61d690c7fd11a9621b60615134d47e0c78a4783940d",
+      "bytes": 18163229,
+      "parts": [
+        {
+          "path": "material-upload-parts/20261130/061f0d00239832e4eb0ad61d690c7fd11a9621b60615134d47e0c78a4783940d/000.part",
+          "sha256": "366a702ac5ec3fb5db9ebd270916d5670847859e8db5c84b937626ebcc883084",
+          "bytes": 18000000
+        },
+        {
+          "path": "material-upload-parts/20261130/061f0d00239832e4eb0ad61d690c7fd11a9621b60615134d47e0c78a4783940d/001.part",
+          "sha256": "a87393f13f5363b81ab64860a3b71342b81e25a878b3bb03920ddf8e307ea440",
+          "bytes": 163229
+        }
+      ]
+    }
+  ]
+}
