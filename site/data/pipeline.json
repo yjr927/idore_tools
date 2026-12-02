@@ -14,10 +14,10 @@
       "approval": {
         "status": "pending"
       },
-      "status": "generating_video",
-      "stage": "video",
+      "status": "rendering_sequence",
+      "stage": "edit",
       "error_code": "",
-      "message": "白模已保存，正在提交角色动作视频。",
+      "message": "动作复刻已完成，正在完成无字幕剪辑。",
       "source_url": "https://www.tiktok.com/@shob777/video/7708009813573209351",
       "source_title": "ILLIT 单人西装舞：扶腰侧摆、抬膝与脸侧手势",
       "source_snapshot": {
@@ -117,8 +117,8 @@
           "likes": "332.2K"
         }
       },
-      "updated_at": "2026-12-02T23:47:30.969953Z",
-      "revision": "392e8498d01f9d9ae1c70f3fd8c401bacd7ede9d9cf0548d1ba37b667f3e9067",
+      "updated_at": "2026-12-02T23:50:41.630968Z",
+      "revision": "f5cc2d4f36b8fff8fecdc8fe6c2c3d07ee1a62f66154fbd445c1c9b10365d6a3",
       "source_scan_count": 1,
       "eligible_trend_count": 1,
       "planner_hold_reason": "The approved identity photo is styles_ready=false, but this trend requires the documented suit outfit and no transformation support is available in the supplied image set.",
@@ -1871,7 +1871,7 @@
     ],
     "duo_generation_status": "enabled"
   },
-  "updated_at": "2026-12-02T23:47:38.147644Z",
+  "updated_at": "2026-12-02T23:50:41.631027Z",
   "source_queue": [
     {
       "id": "source-7712632646970494222",
