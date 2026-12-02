@@ -248,7 +248,7 @@ def extract_duo_motion(input_path, model_dir, start_seconds=0):
         vision, base = mp.tasks.vision, mp.tasks.BaseOptions
         pose_options = vision.PoseLandmarkerOptions(base_options=base(
             model_asset_path=str(models['pose_landmarker_full.task']), delegate=base.Delegate.CPU),
-            running_mode=vision.RunningMode.VIDEO, num_poses=3,
+            running_mode=vision.RunningMode.IMAGE, num_poses=3,
             min_pose_detection_confidence=.5, min_pose_presence_confidence=.5,
             min_tracking_confidence=.5, output_segmentation_masks=False)
         # The third pose slot detects and rejects an extra performer; it is never exported.
@@ -275,7 +275,10 @@ def extract_duo_motion(input_path, model_dir, start_seconds=0):
                     frame = cv2.resize(frame, (WIDTH, HEIGHT), interpolation=cv2.INTER_AREA)
                 image = mp.Image(image_format=mp.ImageFormat.SRGB, data=cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
                 timestamp = round(index * 1000 / FPS)
-                observed = pose.detect_for_video(image, timestamp)
+                # IMAGE observations avoid the measured VIDEO-mode missing poses
+                # on the verified duet. DuoTracker still owns temporal identity;
+                # no pose order, missed person or ambiguous crossing is accepted.
+                observed = pose.detect(image)
                 detected_hands = hands.detect_for_video(image, timestamp)
                 ordered = tracker.step([body_from_pose(p) for p in observed.pose_landmarks], index)
                 if ordered is None:
@@ -289,13 +292,13 @@ def extract_duo_motion(input_path, model_dir, start_seconds=0):
         result = finalize_duo_motion(raw, tracker, source_fps=source_fps, ambiguous_hand_frames=ambiguous_hands)
         result['quality'].update(requested_start_seconds=float(start_seconds),
             source_start_seconds=round(start_frame / source_fps, 6), source_start_frame=start_frame,
-            source_end_frame=source_index, window_duration_seconds=DURATION)
+            source_end_frame=source_index, window_duration_seconds=DURATION, pose_image_mode=True)
         return result
     except ExtractionError as exc:
         quality = dict(exc.quality) if isinstance(exc.quality, dict) else {}
         if tracker is not None:
             quality.update(tracker.diagnostics())
-        quality.update(requested_start_seconds=float(start_seconds), window_duration_seconds=DURATION,
+        quality.update(requested_start_seconds=float(start_seconds), window_duration_seconds=DURATION, pose_image_mode=True,
                        frame_index=index, source_frame_index=source_index)
         if start_frame is not None:
             quality.update(source_start_frame=start_frame, source_fps=float(source_fps),

@@ -4,6 +4,8 @@ on:
     branches: [main]
     paths:
       - 'scripts/verify_duo_motion.py'
+      - 'scripts/extract_duo_motion_pose.py'
+      - 'scripts/duo_motion_windows.py'
       - '.github/workflows/verify-duo-motion.yml'
   workflow_dispatch:
 
@@ -32,7 +34,7 @@ jobs:
       - name: Install CPU tracking dependencies
         run: python -m pip install --disable-pip-version-check -r requirements-motion.txt
       - name: Verify read-only diagnostic safeguards
-        run: python -m unittest tests.test_verify_duo_motion -v
+        run: python -m unittest tests.test_verify_duo_motion tests.test_duo_motion tests.test_duo_motion_windows -v
       - name: Check the verified duo source and six-second windows
         env:
           PYTHONDONTWRITEBYTECODE: '1'

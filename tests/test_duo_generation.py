@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 from scripts import duo_generation as duo
 from scripts.extract_duo_motion_pose import DuoTracker, finalize_duo_motion
+from scripts.extract_motion_pose import ExtractionError
 from scripts.generation_policy import DEFAULT
 from scripts.pipeline_state import PipelineError, approve, approved_content
 
@@ -123,7 +124,7 @@ class DuoGenerationTests(unittest.TestCase):
 
     def test_independent_tracks_publish_before_pay_and_final_is_reviewable(self):
         row = self.produce()
-        self.assertEqual(row['id'], 'duo-2026-12-02-morning')
+        self.assertEqual(row['id'], 'duo-2026-12-02-morning-7712632646970494222')
         self.assertEqual(row['status'], 'pending_review')
         self.assertEqual(row['source_roles'], ['Matthew', 'Lumen'])
         self.assertEqual(row['identity_mapping'], {'left_start': 'Matthew', 'right_start': 'Lumen'})
@@ -151,6 +152,90 @@ class DuoGenerationTests(unittest.TestCase):
         self.assertEqual(self.calls['plan'], 0)
         self.assertEqual(self.calls['submit'], 0)
         self.assertNotIn('clay_reference_url', self.document['items'][0])
+
+    def test_new_source_after_finalized_motion_failure_keeps_old_row_and_uses_own_id(self):
+        def failed(*args):
+            raise ExtractionError('duo_no_clear_window', {'windows': []})
+        with self.assertRaises(ExtractionError):
+            self.produce(motion_preparer=failed)
+        rejected = self.document['items'][0]
+        rejected['id'] = 'duo-2026-12-02-morning'  # Existing deployed legacy row.
+        original = copy.deepcopy(rejected)
+        self.source = dict(self.source, id='tiktok-7712632646970494229',
+            url='https://www.tiktok.com/@original/video/7712632646970494229')
+        result = self.produce()
+        self.assertEqual(result['id'], 'duo-2026-12-02-morning-7712632646970494229')
+        self.assertEqual(result['status'], 'pending_review')
+        self.assertEqual(rejected, original)
+        self.assertEqual(len(self.document['items']), 2)
+        self.assertIs(self.produce(), result)
+        self.assertEqual(self.calls['submit'], 1)
+        # A later extractor revision cannot reclaim the slot from its replacement.
+        rejected.update(error_code='duo_performer_tracking_lost', motion_revision='previous-version')
+        self.source = copy.deepcopy(rejected['source_snapshot'])
+        before = copy.deepcopy(self.document)
+        with self.assertRaises(PipelineError) as caught:
+            self.produce()
+        self.assertEqual(caught.exception.code, 'slot_occupied')
+        self.assertEqual(self.document, before)
+
+    def test_same_source_finalized_motion_attempt_is_not_restarted_or_moved_to_a_new_slot(self):
+        def failed(*args):
+            raise ExtractionError('duo_performer_tracking_lost')
+        with self.assertRaises(ExtractionError):
+            self.produce(motion_preparer=failed)
+        before = copy.deepcopy(self.document)
+        with self.assertRaises(PipelineError) as caught:
+            self.produce()
+        self.assertEqual(caught.exception.code, 'motion_attempt_finalized')
+        with self.assertRaises(PipelineError) as moved:
+            duo.produce_duo(self.document, self.source, self.cast, self.site, '123', self.save,
+                            '2026-12-02-afternoon', motion_preparer=failed)
+        self.assertEqual(moved.exception.code, 'source_already_attempted')
+        self.assertEqual(self.document, before)
+        self.assertEqual(self.calls['submit'], 0)
+        # A deliberately deployed new extraction revision retains the existing
+        # one-time retry path and its request identity.
+        previous = self.document['items'][0]
+        previous['motion_revision'] = 'previous-extractor-version'
+        self.assertIs(self.produce(), previous)
+        self.assertEqual(previous['status'], 'pending_review')
+        self.assertEqual(self.calls['submit'], 1)
+
+    def test_new_source_cannot_replace_unknown_or_paid_failure_in_same_slot(self):
+        old = {'id': 'duo-2026-12-02-morning', 'generation_method': 'duo_motion',
+            'sequence_slot': '2026-12-02-morning', 'source_id': 'tiktok-7712632646970494229',
+            'status': 'needs_attention', 'stage': 'motion', 'error_code': 'duo_no_clear_window'}
+        for change in ({'error_code': 'duo_failed'}, {'plan_reserved_at': 'reserved'},
+                       {'agent_plan': PLAN}, {'submission_reserved': True}, {'remote_id': 'paid-task'},
+                       {'generation_method': 'agent_motion', 'plan_reserved_at': 'reserved'}):
+            with self.subTest(change=change):
+                self.document = {'items': [dict(old, **change)]}
+                before = copy.deepcopy(self.document)
+                with self.assertRaises(PipelineError) as caught:
+                    self.produce()
+                self.assertEqual(caught.exception.code, 'slot_occupied')
+                self.assertEqual(self.document, before)
+        self.assertEqual(self.calls['submit'], 0)
+
+    def test_legacy_paid_row_recovers_and_duplicate_slot_source_rows_are_rejected(self):
+        def failed(*args):
+            raise RuntimeError('Edit unavailable')
+        with self.assertRaises(RuntimeError):
+            self.produce(editor=failed)
+        existing = self.document['items'][0]
+        existing['id'] = 'duo-2026-12-02-morning'
+        self.document['items'].append(copy.deepcopy(existing))
+        before = copy.deepcopy(self.document)
+        with self.assertRaises(PipelineError) as caught:
+            self.produce()
+        self.assertEqual(caught.exception.code, 'request_collision')
+        self.assertEqual(self.document, before)
+        self.document['items'].pop()
+        self.assertIs(self.produce(), existing)
+        self.assertEqual(existing['id'], 'duo-2026-12-02-morning')
+        self.assertEqual(existing['status'], 'pending_review')
+        self.assertEqual(self.calls, {'clay': 1, 'plan': 1, 'submit': 1, 'recover': 1})
 
     def test_archived_exact_request_reconciles_lost_queue_checkpoint_without_provider(self):
         complete = copy.deepcopy(self.produce())

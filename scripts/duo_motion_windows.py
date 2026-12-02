@@ -1,7 +1,7 @@
 """Find one fully observed six-second duet without relaxing tracking gates."""
 from scripts.extract_motion_pose import ExtractionError
 
-MOTION_REVISION = 'duo-observed-windows-v1'
+MOTION_REVISION = 'duo-observed-windows-v2'
 WINDOW_STARTS = (0, 3, 6, 9, 12, 15, 18)
 RETRYABLE = {'duo_performer_tracking_lost', 'body_tracking_insufficient'}
 

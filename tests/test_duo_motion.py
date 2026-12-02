@@ -161,7 +161,7 @@ class DuoMotionTests(unittest.TestCase):
             self.assertFalse(summary['source_pixels_used'])
             self.assertEqual(path.stat().st_mode & 0o777, 0o600)
 
-    def _cpu_fixture(self, start_seconds=0, total_source_frames=780, weak_second_shoulder=False):
+    def _cpu_fixture(self, start_seconds=0, total_source_frames=780, weak_second_shoulder=False, extra_pose=False):
         options, timestamps = {}, {'pose': [], 'hands': []}
         sampled = {'pose': [], 'hands': []}
         class Task:
@@ -169,14 +169,20 @@ class DuoMotionTests(unittest.TestCase):
             def __enter__(self): return self
             def __exit__(self, *args): pass
             def detect_for_video(self, image, stamp):
+                assert self.kind == 'hands', 'Body observations must not use VIDEO association'
                 timestamps[self.kind].append(stamp)
                 sampled[self.kind].append(image['data'].source_index)
-                if self.kind == 'hands':
-                    return SimpleNamespace(hand_landmarks=[])
+                return SimpleNamespace(hand_landmarks=[])
+            def detect(self, image):
+                assert self.kind == 'pose', 'Hands retain their original VIDEO context'
+                timestamps[self.kind].append(None)
+                sampled[self.kind].append(image['data'].source_index)
                 index = len(timestamps['pose']) - 1
                 poses = [pose_landmarks(body(.28, index % 20 * .001)), pose_landmarks(body(.72, -index % 20 * .001))]
                 if weak_second_shoulder:
                     poses[1][solo.BODY_INDICES['left_shoulder']].visibility = .1
+                if extra_pose:
+                    poses.append(pose_landmarks(body(.5)))
                 return SimpleNamespace(pose_landmarks=poses[::-1] if index % 2 else poses)
         class Capture:
             def __init__(self): self.index = -1
@@ -197,7 +203,7 @@ class DuoMotionTests(unittest.TestCase):
             return Task(kind)
         cv2 = SimpleNamespace(VideoCapture=lambda p: Capture(), CAP_PROP_FPS=1,
             COLOR_BGR2RGB=2, cvtColor=lambda frame, code: frame)
-        vision = SimpleNamespace(RunningMode=SimpleNamespace(VIDEO='VIDEO'),
+        vision = SimpleNamespace(RunningMode=SimpleNamespace(VIDEO='VIDEO', IMAGE='IMAGE'),
             PoseLandmarkerOptions=lambda **kw: kw, HandLandmarkerOptions=lambda **kw: kw,
             PoseLandmarker=SimpleNamespace(create_from_options=lambda op: create('pose', op)),
             HandLandmarker=SimpleNamespace(create_from_options=lambda op: create('hands', op)))
@@ -212,16 +218,33 @@ class DuoMotionTests(unittest.TestCase):
                 result = duo.extract_duo_motion(path, temporary, start_seconds=start_seconds)
         return result, options, timestamps, sampled
 
-    def test_cpu_pipeline_configures_multiple_poses_and_four_hands_for_all_timestamps(self):
+    def test_image_pose_observations_keep_identity_across_reordering_and_hands_video_timestamps(self):
         result, options, timestamps, sampled = self._cpu_fixture()
+        self.assertEqual(options['pose']['running_mode'], 'IMAGE')
+        self.assertTrue(options['pose']['base_options'].settings['model_asset_path'].endswith('pose_landmarker_full.task'))
         self.assertEqual(options['pose']['num_poses'], 3)  # extra-person detection guard
+        for setting in ('min_pose_detection_confidence', 'min_pose_presence_confidence', 'min_tracking_confidence'):
+            self.assertEqual(options['pose'][setting], .5)
+        self.assertEqual(options['hands']['running_mode'], 'VIDEO')
         self.assertEqual(options['hands']['num_hands'], 4)
         self.assertTrue(options['released'])
-        self.assertEqual(timestamps['pose'], timestamps['hands'])
-        self.assertEqual(len(set(timestamps['pose'])), 144)
-        self.assertEqual(timestamps['pose'][-1], 5958)
+        self.assertEqual(timestamps['pose'], [None] * 144)
+        self.assertEqual(timestamps['hands'], [round(index * 1000 / 24) for index in range(144)])
+        self.assertEqual(sampled['pose'], sampled['hands'])
         self.assertEqual(sampled['pose'][0], 0)
         self.assertEqual(clay.validate_duo_motion(result), result)
+        self.assertTrue(result['quality']['pose_image_mode'])
+        for left, right in zip(result['tracks'][0]['frames'], result['tracks'][1]['frames']):
+            self.assertLess(left['body']['left_shoulder'][0], right['body']['left_shoulder'][0])
+
+    def test_image_mode_still_rejects_third_pose_before_exporting_any_motion(self):
+        with self.assertRaisesRegex(solo.ExtractionError, 'duo_extra_performer_detected') as caught:
+            self._cpu_fixture(extra_pose=True)
+        self.assertEqual(caught.exception.quality['detected_pose_count'], 3)
+        self.assertTrue(caught.exception.quality['pose_image_mode'])
+        self.assertEqual(caught.exception.quality['frame_index'], 0)
+        self.assertIsNone(caught.exception.quality['initial_assignment_frame'])
+        self.assertTrue(self.cpu_options['released'])
 
     def test_offsets_decode_the_real_continuous_source_window_with_unchanged_quality(self):
         for start in (3, 18, .125):
@@ -232,7 +255,8 @@ class DuoMotionTests(unittest.TestCase):
                 self.assertEqual(sampled['pose'], expected)
                 self.assertEqual(sampled['hands'], expected)
                 self.assertEqual(options['decoded_frames'], expected[-1] + 1)
-                self.assertEqual(timestamps['pose'], [round(index * 1000 / 24) for index in range(144)])
+                self.assertEqual(timestamps['pose'], [None] * 144)
+                self.assertEqual(timestamps['hands'], [round(index * 1000 / 24) for index in range(144)])
                 self.assertEqual([result[k] for k in ('fps', 'duration', 'performer_count')], [24, 6, 2])
                 self.assertEqual(result['quality']['requested_start_seconds'], start)
                 self.assertEqual(result['quality']['source_start_seconds'], round(first / 30, 6))
@@ -269,7 +293,7 @@ class DuoMotionTests(unittest.TestCase):
         self.assertFalse(quality['identity_switches_allowed'])
         self.assertEqual(quality['failure_stage'], 'usable_body_count')
         encoded = json.dumps(quality)
-        for forbidden in ('http', 'private.mp4', 'pose_landmarks', 'image', 'landmark_coordinates'):
+        for forbidden in ('http', 'private.mp4', 'pose_landmarks', '"image":', 'data:image', 'landmark_coordinates'):
             self.assertNotIn(forbidden, encoded)
 
     def test_invalid_start_times_fail_before_model_or_video_access(self):

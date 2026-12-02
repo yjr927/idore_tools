@@ -66,7 +66,7 @@ class DuoSchedulingTests(unittest.TestCase):
         self.calls.append((slot, source['id']))
         film = self.film(slot, 'duo-' + slot, source=source['id'])
         existing = next((r for r in document['items'] if r.get('generation_method') == 'duo_motion'
-                         and r.get('sequence_slot') == slot), None)
+                         and r.get('sequence_slot') == slot and r.get('source_id') == source['id']), None)
         row = existing or {'generation_method':'duo_motion', 'sequence_slot':slot, 'source_id':source['id']}
         row.update(status='pending_review', video_path=film['video_path'])
         if existing is None:
@@ -160,6 +160,81 @@ class DuoSchedulingTests(unittest.TestCase):
         self.assertEqual(rejected['status'], 'needs_attention')
         self.assertNotIn('remote_id', rejected)
         self.assertEqual(self.run_duos(), 0)
+
+    def failed_motion(self, **changes):
+        return dict({'id': 'duo-' + self.slots[0], 'generation_method': 'duo_motion',
+            'sequence_slot': self.slots[0], 'source_id': reference(5)['id'],
+            'status': 'needs_attention', 'stage': 'motion', 'error_code': 'duo_no_clear_window',
+            'motion_revision': duo.MOTION_REVISION}, **changes)
+
+    def test_finalized_unpaid_motion_failure_yields_same_due_slot_to_another_source(self):
+        self.at = datetime.fromisoformat('2026-12-02T09:05:00-05:00')
+        rejected = self.failed_motion()
+        original = copy.deepcopy(rejected)
+        self.document['items'].append(rejected)
+        self.assertTrue(duo.has_duo_inputs(self.document, self.cast, self.discovery, self.site, [], self.at))
+        self.assertEqual(self.run_duos(), 1)
+        self.assertEqual(self.calls, [(self.slots[0], reference(4)['id'])])
+        self.assertEqual(rejected, original)
+        self.assertEqual(len(self.document['items']), 2)
+        self.assertEqual(self.run_duos(), 0)
+        self.assertIsNone(solo.next_slot(self.at, self.gallery, self.document['items']))
+
+    def test_failed_source_alone_cannot_be_retried_under_the_same_motion_revision(self):
+        self.at = datetime.fromisoformat('2026-12-02T09:05:00-05:00')
+        self.document['items'].append(self.failed_motion(error_code='duo_performer_tracking_lost'))
+        self.discovery = {'videos': [reference(5)]}
+        before = copy.deepcopy(self.document)
+        self.assertFalse(duo.has_duo_inputs(self.document, self.cast, self.discovery, self.site, [], self.at))
+        producer = Mock()
+        self.assertEqual(self.run_duos(producer), 0)
+        producer.assert_not_called()
+        self.assertEqual(self.document, before)
+
+    def test_later_revision_does_not_reopen_failed_source_after_its_slot_was_replaced(self):
+        self.at = datetime.fromisoformat('2026-12-02T14:05:00-05:00')
+        for replacement in ('duo_motion', 'agent_motion', 'archive_only'):
+            with self.subTest(replacement=replacement):
+                rejected = self.failed_motion(error_code='duo_no_clear_window', motion_revision='previous-version')
+                self.document = {'items': [rejected]}
+                self.gallery = [self.film(self.slots[0], 'replacement',
+                    method='agent_motion' if replacement == 'archive_only' else replacement, source=reference(4)['id'])]
+                if replacement != 'archive_only':
+                    self.document['items'].append({'generation_method': replacement, 'sequence_slot': self.slots[0],
+                        'source_id': reference(4)['id'], 'video_path': self.gallery[0]['video_path'], 'status': 'pending_review'})
+                self.write_gallery()
+                self.calls = []
+                before = copy.deepcopy(rejected)
+                self.assertIsNone(duo.pending_duo(self.document, self.gallery))
+                self.assertEqual(self.run_duos(), 1)
+                self.assertEqual(self.calls, [(self.slots[1], reference(3)['id'])])
+                self.assertEqual(rejected, before)
+
+    def test_only_known_motion_quality_failures_without_any_paid_checkpoint_yield_a_slot(self):
+        self.at = datetime.fromisoformat('2026-12-02T09:05:00-05:00')
+        variants = [{'error_code': 'duo_failed'}, {'error_code': 'provider_error'},
+            {'error_code': 'required_cpu_dependencies_missing'}, {'stage': 'video'},
+            {'plan_reserved_at': 'reserved'}, {'agent_plan': {'caption': 'saved'}},
+            {'submission_reserved': True}, {'remote_id': 'existing'},
+            {'video_path': 'generated/existing.mp4'}, {'archive_claim': {'sha256': '0' * 64}}]
+        for changes in variants:
+            with self.subTest(changes=changes):
+                self.document = {'items': [self.failed_motion(**changes)]}
+                before = copy.deepcopy(self.document)
+                self.assertIsNone(solo.next_slot(self.at, [], self.document['items']))
+                producer = Mock()
+                self.assertEqual(self.run_duos(producer), 0)
+                producer.assert_not_called()
+                self.assertEqual(self.document, before)
+
+    def test_production_exception_is_not_swallowed_to_start_another_source(self):
+        self.at = datetime.fromisoformat('2026-12-02T09:05:00-05:00')
+        error = RuntimeError('Unexpected production failure')
+        producer = Mock(side_effect=error)
+        with self.assertRaises(RuntimeError) as caught:
+            self.run_duos(producer)
+        self.assertIs(caught.exception, error)
+        producer.assert_called_once()
 
     def test_uncertain_solo_or_any_existing_video_submission_keeps_its_slot(self):
         self.at = datetime.fromisoformat('2026-12-02T09:05:00-05:00')

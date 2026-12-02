@@ -45,6 +45,7 @@ def current_slot(at):
 
 def next_slot(at, films, rows, attempted=()):
     """Allocate a due slot using completed media, including work resumed from an earlier day."""
+    from scripts.run_duo_motion import motion_failed_before_payment
     local_day = at.astimezone(NEW_YORK).date()
     due = due_slots(at)
     occupied = set(attempted)
@@ -71,7 +72,8 @@ def next_slot(at, films, rows, attempted=()):
     for row in rows:
         slot = row.get('sequence_slot')
         if row.get('generation_method') == 'duo_motion' and slot:
-            if row.get('status') in ACTIVE_STAGES or row.get('status') == 'needs_attention':
+            if row.get('status') in ACTIVE_STAGES or (row.get('status') == 'needs_attention'
+                                                       and not motion_failed_before_payment(row)):
                 occupied.add(slot)
             continue
         if row.get('generation_method') not in (METHOD, NAMED_METHOD) or not slot:

@@ -338,13 +338,40 @@ def render_video(document, row, cast, scratch, save, *, service_factory=None, tr
 
 def produce_duo(document, source, cast, site, run_id, save, slot, *, planner=None, motion_preparer=None,
                 video_renderer=None, editor=None, archiver=None):
+    from scripts.duo_motion_windows import MOTION_REVISION
+    from scripts.run_duo_motion import (REVISION_RETRYABLE, blocks_duo_slot,
+                                       motion_failed_before_payment, slot_has_archived_film)
     require(isinstance(slot, str) and re.fullmatch(r'[A-Za-z0-9_.:-]{1,100}', slot),
             'invalid_slot', '双人制作时段编号无效。')
-    ident = 'duo-' + slot
-    matches = [r for r in document.setdefault('items', []) if r.get('id') == ident]
+    source_id = source.get('id') if isinstance(source, dict) else None
+    require(isinstance(source_id, str) and re.fullmatch(r'tiktok-[0-9]{10,25}', source_id),
+            'source_mismatch', '双人原片编号无效。')
+    legacy_ident = 'duo-' + slot
+    ident = legacy_ident + '-' + source_id.removeprefix('tiktok-')
+    require(len(ident) <= 128, 'invalid_slot', '双人制作请求标识过长。')
+    rows = document.setdefault('items', [])
+    matches = [r for r in rows if r.get('generation_method') == METHOD
+               and r.get('sequence_slot') == slot and r.get('source_id') == source_id]
     require(len(matches) <= 1, 'request_collision', '双人制作记录不唯一。')
+    require(not matches or matches[0].get('id') in (legacy_ident, ident),
+            'request_collision', '双人制作记录标识与原片不一致。')
+    require(not matches or sum(r.get('id') == matches[0]['id'] for r in rows) == 1,
+            'request_collision', '双人制作记录标识重复。')
+    require(not any(r.get('id') == ident and not any(r is m for m in matches) for r in rows),
+            'request_collision', '双人制作请求标识已被其他记录占用。')
+    if not matches:
+        require(not any(r.get('generation_method') == METHOD and r.get('source_id') == source_id for r in rows),
+                'source_already_attempted', '这条双人原片已有制作记录，不能换时段重复提交。')
     row = matches[0] if matches else {'id': ident, 'created_at': now(), 'sequence_slot': slot,
-                                    'generation_method': METHOD, 'approval': {'status': 'pending'}}
+                                    'source_id': source_id, 'generation_method': METHOD,
+                                    'approval': {'status': 'pending'}}
+    if not row.get('remote_id') and not row.get('video_path'):
+        require(not slot_has_archived_film(read(site / 'data/creations.json', {'items': []})['items'], slot)
+                and not any(blocks_duo_slot(r) for r in rows if r is not row and r.get('sequence_slot') == slot),
+                'slot_occupied', '这个时段已有未结束或已付费的双人任务，不能替换原片。')
+    if motion_failed_before_payment(row):
+        require(row.get('error_code') in REVISION_RETRYABLE and row.get('motion_revision') != MOTION_REVISION,
+                'motion_attempt_finalized', '这条原片的动作检查已结束；不会重复运行相同版本，请换清晰原片。')
     if row.get('video_path'):
         require(row['video_path'] == 'generated/video-' + row.get('sha256', '')[:24] + '.mp4',
                 'media_integrity_failed', '已完成成片的路径不一致。')

@@ -128,8 +128,8 @@ class DuoMotionRevisionRetryTests(unittest.TestCase):
             'motion_revision': 'old-motion-revision', 'source_id': 'same-reference'}, **changes)
 
     def test_unpaid_old_tracking_failure_gets_one_retry_per_new_motion_revision(self):
-        for reason in ('duo_performer_tracking_lost', 'body_tracking_insufficient'):
-            for old_revision in (None, 'previous-motion-revision'):
+        for reason in ('duo_performer_tracking_lost', 'body_tracking_insufficient', 'duo_no_clear_window'):
+            for old_revision in (None, 'duo-observed-windows-v1', 'previous-motion-revision'):
                 with self.subTest(reason=reason, old_revision=old_revision):
                     row = self.failed(error_code=reason, motion_revision=old_revision)
                     doc = {'items': [row]}
@@ -152,7 +152,8 @@ class DuoMotionRevisionRetryTests(unittest.TestCase):
                 self.assertEqual(row, original)
 
     def test_same_revision_unknown_failures_finished_and_other_methods_stay_excluded(self):
-        variants = [{'motion_revision': MOTION_REVISION}, {'error_code': 'duo_no_clear_window'},
+        variants = [{'motion_revision': MOTION_REVISION},
+            {'error_code': 'duo_no_clear_window', 'motion_revision': MOTION_REVISION},
             {'error_code': 'duo_identity_ambiguous'}, {'error_code': 'duo_extra_performer_detected'},
             {'error_code': 'submission_uncertain'}, {'error_code': 'provider_error'},
             {'error_code': None}, {'video_path': 'generated/completed.mp4'},

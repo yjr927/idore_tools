@@ -5,8 +5,39 @@ from scripts.trend_quality import eligible_trend, participant_count
 from scripts.duo_motion_windows import MOTION_REVISION, RETRYABLE
 
 METHOD = 'duo_motion'
+REVISION_RETRYABLE = RETRYABLE | {'duo_no_clear_window'}
 ACTIVE = {'agent_planning', 'plan_ready', 'preparing_motion', 'rendering_clay',
           'generating_video', 'rendering_sequence'}
+PREPAID_MOTION_FAILURES = frozenset({
+    'duo_no_clear_window', 'duo_performer_tracking_lost', 'body_tracking_insufficient',
+    'duo_identity_ambiguous', 'duo_initial_sides_ambiguous', 'duo_extra_performer_detected',
+    'duo_requires_two_observed_tracks', 'duo_performer_motion_missing',
+    'duo_duplicate_motion_tracks', 'source_video_too_short',
+})
+
+
+def motion_failed_before_payment(row):
+    """A finalized source-quality rejection may yield its slot, never its source."""
+    return (row.get('generation_method') == METHOD and row.get('status') == 'needs_attention'
+            and row.get('stage') == 'motion' and row.get('error_code') in PREPAID_MOTION_FAILURES
+            and not any(row.get(k) for k in ('plan_reserved_at', 'agent_plan', 'submission_reserved',
+                                             'remote_id', 'video_path', 'archive_claim')))
+
+
+def blocks_duo_slot(row):
+    if row.get('generation_method') == METHOD:
+        return not motion_failed_before_payment(row)
+    if (row.get('status') == 'needs_attention' and row.get('error_code') == 'no_fit'
+            and not any(row.get(k) for k in ('remote_id', 'submission_reserved', 'video_path', 'archive_claim'))):
+        return False
+    return (row.get('status') in ACTIVE | {'generating_styles', 'needs_attention'}
+            or any(row.get(k) for k in ('plan_reserved_at', 'agent_plan', 'submission_reserved',
+                                        'remote_id', 'video_path', 'archive_claim')))
+
+
+def slot_has_archived_film(films, slot):
+    return any(f.get('sequence_slot') == slot and f.get('kind') == 'character' and f.get('video_path')
+               and not f.get('hidden') and not f.get('superseded_by') for f in films)
 
 
 def duo_sources(discovery, films, rows):
@@ -19,12 +50,27 @@ def duo_sources(discovery, films, rows):
                   key=lambda s: (s.get('last_seen_at', ''), s.get('id', '')), reverse=True)
 
 
-def pending_duo(document):
-    return next((r for r in document.get('items', []) if r.get('generation_method') == METHOD
-                 and not r.get('video_path') and (r.get('status') in ACTIVE or
-                     r.get('status') == 'needs_attention' and r.get('error_code') in RETRYABLE
-                     and r.get('motion_revision') != MOTION_REVISION
-                     and not any(r.get(k) for k in ('remote_id', 'submission_reserved', 'plan_reserved_at', 'agent_plan')))), None)
+def pending_duo(document, films=()):
+    rows = document.get('items', [])
+    for row in rows:
+        if row.get('generation_method') != METHOD or row.get('video_path'):
+            continue
+        if row.get('status') in ACTIVE:
+            return row
+        if (row.get('status') != 'needs_attention' or row.get('error_code') not in REVISION_RETRYABLE
+                or row.get('motion_revision') == MOTION_REVISION
+                or row.get('stage') not in (None, 'motion')
+                or any(row.get(k) for k in ('remote_id', 'submission_reserved', 'plan_reserved_at', 'agent_plan', 'archive_claim'))):
+            continue
+        # An algorithm upgrade may retry an old source only while its slot has
+        # not been taken by a replacement. Existing paid remotes use ACTIVE above.
+        slot = row.get('sequence_slot')
+        if slot and (slot_has_archived_film(films, slot)
+                or any(other is not row and other.get('sequence_slot') == slot and blocks_duo_slot(other)
+                       for other in rows)):
+            continue
+        return row
+    return None
 
 
 def has_duo_inputs(document, catalog, discovery, site, films, at):
@@ -35,7 +81,7 @@ def has_duo_inputs(document, catalog, discovery, site, films, at):
         duo_cast(catalog, site)
     except PipelineError:
         return False
-    pending = pending_duo(document)
+    pending = pending_duo(document, films)
     if pending:
         return bool(pending.get('remote_id') or next_slot(at, films, [r for r in document.get('items', []) if r is not pending]))
     return bool(next_slot(at, films, document.get('items', []))
@@ -56,7 +102,7 @@ def produce_due(document, catalog, discovery, site, run_id, save, clock, produce
     attempted = set()
     for _ in range(3):
         gallery = read(site / 'data/creations.json', {'items': []})['items']
-        pending = pending_duo(document)
+        pending = pending_duo(document, gallery)
         if pending and not pending.get('remote_id') and not next_slot(
                 clock(), gallery, [r for r in document.get('items', []) if r is not pending], attempted):
             break
