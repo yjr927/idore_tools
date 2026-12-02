@@ -55,12 +55,40 @@
       "caption_basis": "verified_motion_storyboard",
       "copy_note": "Content and character suggestions; no current trend popularity has been verified.",
       "plan_reserved_at": "2026-12-02T03:17:23.568258Z",
-      "status": "agent_planning",
+      "status": "plan_ready",
       "stage": "planning",
-      "message": "正在为 Matthew 规划英文分镜、文案与标签。",
+      "message": "Matthew 分镜及英文文案已保存。",
       "error_code": "",
-      "updated_at": "2026-12-02T03:17:23.568266Z",
-      "revision": "e037df565c8ddad20300993203cdd93e97c954911a29857eff8914ab33fa5865"
+      "updated_at": "2026-12-02T03:17:29.230777Z",
+      "revision": "402a1cfbe1b07913b7b912ea2b27fce649f1e8ab811c031e171b0bde21e42072",
+      "agent_plan": {
+        "title": "Matthew",
+        "hook": "Hands up—Matthew’s got the move.",
+        "caption": "Matthew keeps it clean and steady with this faceless clay dance remake. Just a tight rhythm, clear hand work, and the full body groove.",
+        "hashtags": [
+          "#Matthew",
+          "#VirtualIdol",
+          "#ClayDance",
+          "#FacelessDance"
+        ],
+        "shots": [
+          {
+            "framing": "wide",
+            "overlay": "Hands up—Matthew starts calm.",
+            "action": "0-2s: keep the opening stance and hand position visible, with a wide full-body framing and steady rhythm."
+          },
+          {
+            "framing": "medium",
+            "overlay": "Clean rhythm. Same flow.",
+            "action": "2-4s: continue the same hand-led dance sequence, preserving the exact body timing and visible hands in a medium-wide crop."
+          },
+          {
+            "framing": "wide",
+            "overlay": "Finish on the gesture.",
+            "action": "4-6s: complete the final hand gesture in the same order and rhythm, ending with the hands still clearly in frame."
+          }
+        ]
+      }
     },
     {
       "id": "agent-2026-12-01-morning",
@@ -1053,5 +1081,5 @@
     "copy_provider": "openrouter",
     "copy_model": "openai/gpt-5.4-mini"
   },
-  "updated_at": "2026-12-02T03:17:23.568294Z"
+  "updated_at": "2026-12-02T03:17:29.230820Z"
 }
