@@ -14,10 +14,10 @@
       "approval": {
         "status": "pending"
       },
-      "status": "agent_planning",
+      "status": "needs_attention",
       "stage": "planning",
-      "error_code": "",
-      "message": "正在向 OpenRouter 提交分镜策划请求。",
+      "error_code": "no_fit",
+      "message": "这条原片的分镜暂未通过：The approved identity photo is styles_ready=false, but this trend requires the documented suit outfit and no transformation support is available in the supplied image set. 本条任务已保留，其他原片可继续处理。",
       "source_url": "https://www.tiktok.com/@shob777/video/7708009813573209351",
       "source_title": "ILLIT 单人西装舞：扶腰侧摆、抬膝与脸侧手势",
       "source_snapshot": {
@@ -117,11 +117,13 @@
           "likes": "332.2K"
         }
       },
-      "updated_at": "2026-12-02T23:38:35.607332Z",
-      "revision": "1a09481046cddc4a159d73350198c10669482606063992deeab20ae99c59482d",
+      "updated_at": "2026-12-02T23:38:39.198904Z",
+      "revision": "9db5fc8a7a66b2ad9a2d7b7fe9537ef7916a4c211f7f14f791dedd9b2d3f28d8",
       "source_scan_count": 1,
       "eligible_trend_count": 1,
-      "plan_reserved_at": "2026-12-02T23:38:35.607310Z"
+      "plan_reserved_at": "2026-12-02T23:38:35.607310Z",
+      "planner_hold_reason": "The approved identity photo is styles_ready=false, but this trend requires the documented suit outfit and no transformation support is available in the supplied image set.",
+      "planner_hold_reason_provided": true
     },
     {
       "id": "agent-2026-12-02-afternoon",
@@ -1732,7 +1734,7 @@
     ],
     "duo_generation_status": "enabled"
   },
-  "updated_at": "2026-12-02T23:38:35.607385Z",
+  "updated_at": "2026-12-02T23:38:39.198960Z",
   "source_queue": [
     {
       "id": "source-7712632646970494222",
