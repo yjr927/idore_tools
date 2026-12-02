@@ -1975,7 +1975,29 @@
           "material_group": "unknown",
           "transformation": "none"
         }
-      ]
+      ],
+      "material_classification_history": [
+        {
+          "observed_at": "2026-12-02T16:02:58.765000+00:00",
+          "material_group": "unknown",
+          "subject_group": "group",
+          "original_watched": true,
+          "method": "watched_original",
+          "source": "ChatGPT Work 素材分类复核",
+          "note": "依据原 Work 本轮实播观察 work-tiktok-20261202T160258Z-solo-duo：本轮重新实际播放26秒原片并检查开头、中后段和结尾：画面确切2名可见人物，没有看到第三人；夜间户外、固定低机位全身构图，前后错开站位。前6秒双脚分开，双手扶腰或置背后，重复左右移重心、屈膝与偏头。后段出现手臂横过胸前配抬膝、手到嘴/下巴附近、另一手扶腰及向前/侧伸手。前右深蓝卫衣与花朵黑裤、后左棕绿外套与拼布浅裤在所核查开场至结尾保持一致，未见换妆或换装。原片带POV及舞者标签文字，后续成片不复刻文字层。主题依据为原片ILLIT/K-pop标注与实播同款舞蹈；素材用途分组保留unknown，不判断真人性别。",
+          "participant_count": 2
+        }
+      ],
+      "material_classification": {
+        "observed_at": "2026-12-02T16:02:58.765000+00:00",
+        "material_group": "unknown",
+        "subject_group": "group",
+        "original_watched": true,
+        "method": "watched_original",
+        "source": "ChatGPT Work 素材分类复核",
+        "note": "依据原 Work 本轮实播观察 work-tiktok-20261202T160258Z-solo-duo：本轮重新实际播放26秒原片并检查开头、中后段和结尾：画面确切2名可见人物，没有看到第三人；夜间户外、固定低机位全身构图，前后错开站位。前6秒双脚分开，双手扶腰或置背后，重复左右移重心、屈膝与偏头。后段出现手臂横过胸前配抬膝、手到嘴/下巴附近、另一手扶腰及向前/侧伸手。前右深蓝卫衣与花朵黑裤、后左棕绿外套与拼布浅裤在所核查开场至结尾保持一致，未见换妆或换装。原片带POV及舞者标签文字，后续成片不复刻文字层。主题依据为原片ILLIT/K-pop标注与实播同款舞蹈；素材用途分组保留unknown，不判断真人性别。",
+        "participant_count": 2
+      }
     },
     {
       "trend_category": "kpop",
@@ -2083,7 +2105,29 @@
           "material_group": "male",
           "transformation": "none"
         }
-      ]
+      ],
+      "material_classification_history": [
+        {
+          "observed_at": "2026-12-02T16:02:58.765000+00:00",
+          "material_group": "male",
+          "subject_group": "solo",
+          "original_watched": true,
+          "method": "watched_original",
+          "source": "ChatGPT Work 素材分类复核",
+          "note": "依据原 Work 本轮实播观察 work-tiktok-20261202T160258Z-solo-duo：实际播放26秒原片并检查开场、中后段：确切1名可见表演者，背景未见其他人物，夜间楼宇前固定低机位全身构图。前6秒分腿站立、双手扶腰，左右移重心屈膝并偏头；后段抬膝配单臂上举、手靠下巴/脸侧、另一臂向侧展开，随后侧踢与向前伸手。黑外套、白衬衫、蓝领带、灰西裤和黑鞋保持一致，未见妆容/换装转场。按西装衬衫领带的男生角色造型用途分组male，可编辑选角Matthew；不是对原人物真实性别的判断。页面@ILLIT及#youreunderarrest和实播动作支持K-pop主题。页面11-14，扩展至30天窗口，不宣称本周首创或美国热榜。",
+          "participant_count": 1
+        }
+      ],
+      "material_classification": {
+        "observed_at": "2026-12-02T16:02:58.765000+00:00",
+        "material_group": "male",
+        "subject_group": "solo",
+        "original_watched": true,
+        "method": "watched_original",
+        "source": "ChatGPT Work 素材分类复核",
+        "note": "依据原 Work 本轮实播观察 work-tiktok-20261202T160258Z-solo-duo：实际播放26秒原片并检查开场、中后段：确切1名可见表演者，背景未见其他人物，夜间楼宇前固定低机位全身构图。前6秒分腿站立、双手扶腰，左右移重心屈膝并偏头；后段抬膝配单臂上举、手靠下巴/脸侧、另一臂向侧展开，随后侧踢与向前伸手。黑外套、白衬衫、蓝领带、灰西裤和黑鞋保持一致，未见妆容/换装转场。按西装衬衫领带的男生角色造型用途分组male，可编辑选角Matthew；不是对原人物真实性别的判断。页面@ILLIT及#youreunderarrest和实播动作支持K-pop主题。页面11-14，扩展至30天窗口，不宣称本周首创或美国热榜。",
+        "participant_count": 1
+      }
     }
   ],
   "runs": [
@@ -3754,7 +3798,8 @@
     "work-tiktok-20261202T160258Z-solo-duo": "a97bdedb8eb406d4ce9fcd1ba4b1b69ffd95a1ff2daf802368f13ebc16bb6c84"
   },
   "material_classification_imports": {
-    "2026-11-15T22:22:39.724000+00:00": "8cd3e17433a336f4ee0bcc3b43c3920f593ebf1d3c38b5039ecfc571ac1215ed"
+    "2026-11-15T22:22:39.724000+00:00": "8cd3e17433a336f4ee0bcc3b43c3920f593ebf1d3c38b5039ecfc571ac1215ed",
+    "2026-12-02T16:02:58.765000+00:00": "05f3084f0b4ec422f65c8a574cce896691e4b54202cd869d0c165907b82907f9"
   },
   "work_daily_selections": {
     "2026-11-16": {
