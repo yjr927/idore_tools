@@ -211,20 +211,21 @@ def _validate(raw, candidates, photos, model):
                 (trend['transformation'] != 'none' and photo.get('_agent_styles_ready') is not True)):
             raise FilmPlanError('invalid_output')
         chosen_ids.add(photo['id'])
-        overlay = _copy(shot.get('overlay'), 68)
-        if len(overlay.split()) > 9:
+        # Older saved/model responses may contain overlay copy. Keep them
+        # recoverable, but never forward that copy into a new render.
+        overlay = shot.get('overlay', '')
+        if not isinstance(overlay, str) or len(overlay) > 1000:
             raise FilmPlanError('invalid_output')
-        ordered.append({'photo_id': photo['id'], 'framing': shot['framing'], 'overlay': overlay})
+        ordered.append({'photo_id': photo['id'], 'framing': shot['framing'], 'overlay': ''})
     caption = _copy(raw.get('caption'), 150)
     tags = raw.get('hashtags')
-    if (len(chosen_ids) != 1 or len({s['overlay'].casefold() for s in ordered}) != 3 or
-            caption.casefold() == ordered[0]['overlay'].casefold() or not isinstance(tags, list) or not 2 <= len(tags) <= 4 or
+    if (len(chosen_ids) != 1 or not isinstance(tags, list) or not 2 <= len(tags) <= 4 or
             any(not isinstance(h, str) or not re.fullmatch(r'#[A-Za-z0-9_]{1,45}', h) for h in tags) or
             len({h.lower() for h in tags}) != len(tags) or any(h.lower() in ('#fyp','#viral','#trending','#foryou') for h in tags)):
         raise FilmPlanError('invalid_output')
     return {'provider': 'openrouter', 'model': model, 'execution_host':'cloudflare', 'trend_id': tid, 'source_id': tid, 'source_url': trend['source_url'],
             'material_group': trend['material_group'], 'cast_type': trend['cast_type'],
-            'photo_ids': list(dict.fromkeys(shot['photo_id'] for shot in ordered)), 'shots': ordered, 'hook': ordered[0]['overlay'],
+            'photo_ids': list(dict.fromkeys(shot['photo_id'] for shot in ordered)), 'shots': ordered, 'hook': caption,
             'caption': caption, 'hashtags': tags}
 
 

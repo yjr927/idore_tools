@@ -81,6 +81,17 @@ test('a commissioned character remake counts as a film without claiming a verifi
   assert.equal(dailyOutput(validFilms([record]), {connected:false}, Date.parse(record.generated_at)).generated, 1);
 });
 
+test('replaced captioned exports are excluded from gallery, counts and delivery', () => {
+  const stamp = '2026-12-02T15:00:00Z';
+  const old = {...film('a', stamp, 'character_remake'), hidden:true, superseded_by:'video-'+'b'.repeat(24)};
+  const replacement = {...film('b', stamp, 'character_remake'), supersedes:old.id, subtitles:false};
+  const visible = validFilms([old, replacement]);
+  assert.equal(visible.length, 1);
+  assert.equal(visible[0].sha, replacement.sha256);
+  assert.equal(filmDeliveryLink(old, null), null);
+  assert.equal(dailyOutput(visible, {connected:false}, Date.parse(stamp)).generated, 1);
+});
+
 test('a named date counts only the scheduled sources and distinct slots, with true inbox receipts', () => {
   const date = '2026-11-23', stamp = date + 'T15:30:00Z';
   const ref = (label, id) => ({title: label, slot: date + '-' + label, source_id: 'tiktok-' + id, url: 'https://www.tiktok.com/@demo/video/' + id});

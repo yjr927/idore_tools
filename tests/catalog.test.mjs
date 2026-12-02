@@ -56,6 +56,15 @@ test('require a bounded verified MP4 from the fixed Pages archive', async t => {
   await assert.rejects(readFilm(null, null, film), /unavailable/);
 });
 
+test('superseded or hidden films cannot be selected for delivery', async t => {
+  let body;
+  t.mock.method(globalThis, 'fetch', async () => new Response(body));
+  for (const patch of [{hidden:true}, {superseded_by:'video-new'}]) {
+    body = manifest([{...row, bytes:100, ...patch}]);
+    assert.deepEqual(await listFilms(), []);
+  }
+});
+
 test('named motion enrollment is limited to the exact two references and never enables global delivery', async t => {
   const momoko = {...row, sequence_slot:'2026-11-23-momoko', source_url:'https://www.tiktok.com/@itsmomoko.jp/video/7703265627972128021',
     trend_id:'tiktok-7703265627972128021', created_at:'2026-11-23T14:01:00Z', generated_at:'2026-11-23T14:01:00Z',

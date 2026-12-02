@@ -15,7 +15,7 @@ const schema = {
   properties:{
     decision:{type:'string', enum:['render','hold']}, trend_id:{type:'string'},
     shots:{type:'array', items:{type:'object', additionalProperties:false, required:['photo_id','framing','overlay'],
-      properties:{photo_id:{type:'string'}, framing:{type:'string', enum:FRAME}, overlay:{type:'string'}}}},
+      properties:{photo_id:{type:'string'}, framing:{type:'string', enum:FRAME}, overlay:{type:'string', enum:['']}}}},
     caption:{type:'string'}, hashtags:{type:'array', items:{type:'string'}}
   }
 };
@@ -25,9 +25,9 @@ const instruction = [
   'Choose one trend and one approved character identity photo with the same material_group and cast_type. Those labels were supplied by the studio. Never infer them from appearance.',
   'A trend with an outfit or makeup transformation requires a photo whose styles_ready field is true; these approved looks belong to that same character.',
   'Direct three two-second shots with the same photo ID. Choose framing to show the body part performing the reference action and cut around its key gesture, pause or reversal.',
-  'Give the opening a specific hook, develop the setup, then land a visual or verbal payoff. Each original English overlay is at most nine words.',
+  'Give the opening a visual hook, develop the setup, then land a visual payoff through movement and framing. Set every shot overlay to an empty string. No subtitles, on-screen text, lettering, logos or watermarks.',
   'Select only supplied IDs. If no photo and trend fit coherently, return hold with empty trend_id, shots, caption and hashtags.',
-  'Write a short original English caption (150 characters maximum) distinct from the first overlay, and two to four specific hashtags. Avoid broad #fyp, #viral or #trending tags.',
+  'Write a short original English publishing caption (150 characters maximum) and two to four specific hashtags. These are page metadata only and must not appear inside the video. Avoid broad #fyp, #viral or #trending tags.',
   'Use one visible detail, beat or reaction. Write conversational English that reads well on a phone. Skip generic praise, brand slogans, forced slang, watermarks, promotional overlays and engagement bait.',
   'Do not invent dialogue or trend metrics, quote song lyrics, copy another creator’s caption, or add links and @mentions.'
 ].join(' ');
@@ -133,13 +133,12 @@ function accept(s, response) {
     const pic = s.photos.find(p => p.photo_id === shot.photo_id);
     if (!pic || pic.material_group !== chosen.material_group || pic.cast_type !== chosen.cast_type ||
         (chosen.transformation !== 'none' && !pic.styles_ready) || !FRAME.includes(shot.framing)) fail('invalid_output');
-    const overlay = copy(shot.overlay,68);
-    if (overlay.split(/\s+/).length > 9) fail('invalid_output');
-    return {photo_id:pic.photo_id, framing:shot.framing, overlay};
+    // Accept legacy storyboard text, but always strip it before a new render.
+    if (shot.overlay !== undefined && (typeof shot.overlay !== 'string' || shot.overlay.length > 1000)) fail('invalid_output');
+    return {photo_id:pic.photo_id, framing:shot.framing, overlay:''};
   });
   const caption = copy(plan.caption,150), tags = plan.hashtags;
-  if (new Set(shots.map(q => q.photo_id)).size !== 1 || new Set(shots.map(q => q.overlay.toLowerCase())).size !== 3 ||
-      caption.toLowerCase() === shots[0].overlay.toLowerCase() || !Array.isArray(tags) || tags.length < 2 || tags.length > 4 ||
+  if (new Set(shots.map(q => q.photo_id)).size !== 1 || !Array.isArray(tags) || tags.length < 2 || tags.length > 4 ||
       tags.some(t => typeof t !== 'string' || !/^#[A-Za-z0-9_]{1,45}$/.test(t) || /^#(?:fyp|foryou|trending|viral)$/i.test(t)) ||
       new Set(tags.map(t => t.toLowerCase())).size !== tags.length) fail('invalid_output');
   return {decision:'render', trend_id:chosen.id, shots, caption, hashtags:tags};

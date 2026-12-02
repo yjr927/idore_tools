@@ -10,7 +10,7 @@ import unittest
 from unittest.mock import patch
 from urllib.error import HTTPError, URLError
 
-from video_service import (VideoError, VideoService, BASE, MAX_IMAGE_BYTES,
+from video_service import (VideoError, VideoService, BASE, MAX_IMAGE_BYTES, NO_SCREEN_TEXT,
                            _media_url, _transport, _validate_endpoint)
 
 MODEL = dict(id='bytedance/seedance-2.5', name='Seedance 2.5',
@@ -96,6 +96,18 @@ class VideoTests(unittest.TestCase):
         self.assertFalse(self.service.path.exists())
         self.assertNotIn(KEY, json.dumps(self.service.connection()))
         self.assertFalse(self.service.disconnect()['connected'])
+
+    def test_every_submission_mode_enforces_clean_video_and_keeps_input_unchanged(self):
+        for mode, media in [('text', {}), ('frames', {'first_frame': IMAGE}),
+                ('references', {'references': [{'type': 'image_url', 'url': IMAGE}]})]:
+            original = self.body(mode=mode, prompt='Dance with an opening title card', **media)
+            _, _, payload, fingerprint = self.service._request(original)
+            self.assertTrue(payload['prompt'].endswith(NO_SCREEN_TEXT))
+            self.assertIn('no subtitles, captions, on-screen text', payload['prompt'])
+            self.assertIn('separate metadata', payload['prompt'])
+            self.assertEqual(original['prompt'], 'Dance with an opening title card')
+            self.assertEqual(self.service._request(original)[3], fingerprint)
+        self.assertFalse(self.transport.calls)
 
     def test_env_key_no_constructor_network_or_persistence(self):
         with patch.dict(os.environ, {'OPENROUTER_API_KEY': KEY}):

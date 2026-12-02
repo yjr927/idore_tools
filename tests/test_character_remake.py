@@ -200,15 +200,23 @@ class CharacterRemakeTests(unittest.TestCase):
                     dict(PLAN, hook='Inside the production workflow')]
         for tag in ('#ClayDance', '#FacelessDance', '#WorkFlow', '#WhiteModelDance', '#MotionReference'):
             variants.append(dict(PLAN, hashtags=['#Matthew', '#VirtualIdol', tag]))
-        overlay = copy.deepcopy(PLAN)
-        overlay['shots'][1]['overlay'] = 'A face-less dance'
-        variants.append(overlay)
         for plan in variants:
             with self.subTest(plan=plan), self.assertRaises(PipelineError) as error:
                 remake.validate_plan(plan)
             self.assertEqual(error.exception.code, 'invalid_plan')
         # This is still useful information for the editor, outside viewer copy.
-        self.assertEqual(remake.validate_plan(copy.deepcopy(PLAN)), PLAN)
+        normalized = remake.validate_plan(copy.deepcopy(PLAN))
+        self.assertEqual(normalized['caption'], PLAN['caption'])
+        self.assertEqual([shot['overlay'] for shot in normalized['shots']], ['', '', ''])
+
+    def test_saved_overlay_text_is_removed_without_blocking_recovery(self):
+        old = copy.deepcopy(PLAN)
+        old['shots'][1]['overlay'] = 'A face-less dance'
+        normalized = remake.validate_plan(old)
+        self.assertEqual(normalized['caption'], old['caption'])
+        self.assertEqual(normalized['hashtags'], old['hashtags'])
+        self.assertEqual([s['overlay'] for s in normalized['shots']], ['', '', ''])
+        self.assertEqual(old['shots'][1]['overlay'], 'A face-less dance')
 
     def test_reference_copy_failure_stops_video_without_repeating_paid_planning(self):
         def reference_caption(*args):

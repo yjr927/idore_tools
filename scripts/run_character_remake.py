@@ -137,15 +137,15 @@ def validate_plan(value, key=''):
                 raise ValueError()
         # The motion study is production input, not the appearance or subject of
         # the finished film. Internal shot actions may still describe that input.
-        public_copy = [value['title'], value['hook'], value['caption'], *value['hashtags'],
-                       *(shot['overlay'] for shot in value['shots'])]
+        public_copy = [value['title'], value['hook'], value['caption'], *value['hashtags']]
         if any(re.search(r'clay|face[\s_-]*less|work[\s_-]*flow|white[\s_-]*model|motion[\s_-]*reference',
                          text, re.I) for text in public_copy):
             raise ValueError()
         # Keep the gesture visible. Cropping must never replace or reorder motion.
         if value['shots'][0]['framing'] != 'wide':
             raise ValueError()
-        return value
+        # Preserve old plans for paid-job recovery without rendering their text.
+        return dict(value, shots=[dict(shot, overlay='') for shot in value['shots']])
     except (ValueError, TypeError, KeyError):
         raise PipelineError('invalid_plan', '分镜或英文文案没有通过校验，不会自动重复调用。') from None
 
@@ -167,10 +167,12 @@ def make_plan(request, character, image, clay, *, request_fn=None):
         'body rhythm and visible hands. This is a user-requested remake, not a newly verified trend. '
         'Three chronological 2-second shots: 0-2, 2-4, 4-6 seconds. First framing wide; prefer wide/medium '
         'so hands stay visible. No costume changes, new people, invented actions, added audio or lip-sync. '
-        'The renderer adds only each shot overlay and cropping; do not promise effects it cannot perform. '
-        'Use short natural English overlays, a strong concise hook, a usable non-salesy caption, and 3-5 '
+        'The renderer only crops and cuts; it never adds text. Set every overlay to an empty string. '
+        'No subtitles, on-screen text, lettering, title cards, logos or watermarks. '
+        'Use a strong visual hook, a usable non-salesy publishing caption, and 3-5 '
         'relevant content/character hashtags, including #Matthew and #VirtualIdol. Describe Matthew and '
-        'his final hand-gesture performance for viewers. The title, hook, caption, hashtags and overlays '
+        'his final hand-gesture performance for viewers. Title, hook, caption and hashtags are page metadata '
+        'only, never text inside the video. The title, hook, caption and hashtags '
         'must never mention clay, faceless figures, white models, motion references, rendering tools or '
         'the production workflow; do not use #ClayDance or #FacelessDance. Only the internal shot action '
         'field may discuss the motion reference. No popularity, viral, '
@@ -184,7 +186,7 @@ def make_plan(request, character, image, clay, *, request_fn=None):
             'hashtags': {'type': 'array', 'items': string},
             'shots': {'type': 'array', 'items': {'type': 'object', 'additionalProperties': False,
                 'properties': {'framing': {'type': 'string', 'enum': ['wide', 'medium', 'close']},
-                               'overlay': string, 'action': string}, 'required': ['framing', 'overlay', 'action']}}},
+                               'overlay': {'type': 'string', 'enum': ['']}, 'action': string}, 'required': ['framing', 'overlay', 'action']}}},
         'required': ['title', 'hook', 'caption', 'hashtags', 'shots']}
     payload = {'model': request['planner_model'], 'input': [{'role': 'user', 'content': content}],
                'max_output_tokens': 2200, 'store': False,
@@ -264,7 +266,7 @@ def run_remake(document, request, site, run_id, save, *, planner=None, renderer=
             raw = (renderer or render_motion_file)(document, row, character, scratch)
             if raw is None:
                 return row
-            update(document, row, save, 'rendering_sequence', 'edit', '正在完成 6 秒剪辑和英文字幕。')
+            update(document, row, save, 'rendering_sequence', 'edit', '正在完成 6 秒无字幕剪辑。')
             final = scratch / 'final.mp4'
             (editor or finish_cut)(raw, plan['shots'], final)
             content = final.read_bytes()

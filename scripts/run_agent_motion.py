@@ -115,43 +115,17 @@ def approved_photos(catalog, site):
     return photos
 
 
-def text_frame(text, destination):
-    from PIL import Image, ImageDraw, ImageFont
-    frame = Image.new('RGBA', (720, 1280))
-    draw = ImageDraw.Draw(frame)
-    try:
-        font = ImageFont.truetype('DejaVuSans-Bold.ttf', 38)
-    except OSError:
-        font = ImageFont.load_default(size=38)
-    lines = ['']
-    for word in text.split():
-        line = (lines[-1] + ' ' + word).strip()
-        if draw.textlength(line, font=font) > 575 and lines[-1]:
-            lines.append(word)
-        else:
-            lines[-1] = line
-    text = '\n'.join(lines)
-    if text:
-        box = draw.multiline_textbbox((360, 945), text, anchor='mm', font=font, spacing=8, align='center')
-        draw.rounded_rectangle((box[0]-16, box[1]-10, box[2]+16, box[3]+12), radius=12, fill=(12, 12, 18, 180))
-        draw.multiline_text((360, 945), text, anchor='mm', font=font, fill='white', spacing=8, align='center')
-    frame.save(destination)
-
-
 def finish_cut(motion, shots, output):
+    """Cut and crop motion only; legacy overlay fields are intentionally ignored."""
     scales = {'wide': (720, 1280), 'medium': (792, 1408), 'close': (864, 1536)}
     args = ['ffmpeg', '-hide_banner', '-loglevel', 'error', '-nostdin', '-y',
             '-filter_complex_threads', '2', '-i', str(motion)]
     filters = ['[0:v]fps=30,scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280,'
                'setsar=1,tpad=stop_mode=clone:stop_duration=0.25,split=3[m0][m1][m2]']
     for i, shot in enumerate(shots):
-        label = output.parent / f'shot-{i}.png'
-        text_frame(shot['overlay'], label)
-        args.extend(['-i', str(label)])
         width, height = scales[shot['framing']]
         filters.append(f'[m{i}]trim=start={i*2}:end={i*2+2},setpts=PTS-STARTPTS,scale={width}:{height},'
-                       f'crop=720:1280:(iw-ow)/2:(ih-oh)*0.38,setsar=1[v{i}]')
-        filters.append(f'[v{i}][{i+1}:v]overlay=eof_action=repeat,format=yuv420p[s{i}]')
+                       f'crop=720:1280:(iw-ow)/2:(ih-oh)*0.38,setsar=1,format=yuv420p[s{i}]')
     filters.append('[s0][s1][s2]concat=n=3:v=1:a=0[out]')
     args.extend(['-filter_complex', ';'.join(filters), '-map', '[out]', '-an', '-r', '30', '-c:v', 'libx264',
                  '-preset', 'fast', '-crf', '21', '-maxrate', '5M', '-bufsize', '8M',

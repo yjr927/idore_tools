@@ -101,6 +101,7 @@ export async function listFilms() {
   }
   const films = new Map();
   for (const item of manifest.items) {
+    if (item?.hidden === true || item?.superseded_by) continue;
     if (!item || typeof item.sha256 !== 'string' || !HASH.test(item.sha256)) continue;
     const hash = item.sha256;
     const path = archivePath(hash);

@@ -107,9 +107,20 @@ class PlannerTests(unittest.TestCase):
                 self.assertEqual((film['provider'], film['execution_host'], film['material_group'], film['photo_ids']),
                                  ('openrouter','cloudflare', g, ['role-'+g]))
                 self.assertTrue(film['model'].startswith('openai/'))
-                self.assertEqual(film['hook'], film['shots'][0]['overlay'])
-                self.assertNotEqual(film['caption'], film['hook'])
+                self.assertTrue(all(shot['overlay'] == '' for shot in film['shots']))
+                self.assertEqual(film['caption'], film['hook'])
                 self.assertEqual(film['source_url'], trend()['url'])
+
+    def test_empty_new_overlays_and_legacy_overlay_copy_are_both_recoverable(self):
+        for overlay in ('', 'Old subtitle from a saved plan'):
+            output = decision()
+            for shot in output['shots']:
+                shot['overlay'] = overlay
+            film = plan_film([trend()], [photo()], slot='evening', api_key='fake-key',
+                             client=transport(output, []))
+            self.assertEqual([s['overlay'] for s in film['shots']], ['', '', ''])
+            self.assertEqual(film['caption'], output['caption'])
+            self.assertEqual(film['hashtags'], output['hashtags'])
 
     def test_hold_before_provider_for_missing_evidence_gender_or_safe_photos(self):
         cases = [

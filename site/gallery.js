@@ -233,6 +233,7 @@ function acknowledgeChallenge() {
 }
 
 function normalizeFilm(raw) {
+  if (raw?.hidden === true || raw?.superseded_by) return null;
   if (!raw || !shaPattern.test(raw.sha256) || !['character', 'api_test'].includes(raw.kind)) return null;
   const id = 'video-' + raw.sha256.slice(0, 24);
   if (raw.id !== id || raw.video_path !== 'generated/' + id + '.mp4') return null;
@@ -582,7 +583,7 @@ async function refresh() {
     }
     if (films.status === 'fulfilled') {
       library = validFilms(films.value);
-      if (films.value.length !== library.length) warnings.add('部分成片信息不完整。');
+      if (films.value.filter(row => row?.hidden !== true && !row?.superseded_by).length !== library.length) warnings.add('部分成片信息不完整。');
     } else warnings.add('成片清单暂时无法更新。');
     if (pipeline.status === 'fulfilled') queue = pipeline.value;
     else warnings.add('制作队列暂时无法更新。');

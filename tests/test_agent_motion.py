@@ -8,7 +8,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from scripts import run_agent_motion as editor
 from scripts.agent_film_planner import FilmPlanError
@@ -223,7 +223,26 @@ class AgentMotionTests(unittest.TestCase):
         self.assertEqual(self.doc['items'][0]['error_code'],'submission_uncertain')
         self.planner.assert_not_called()
 
-    @unittest.skipUnless(shutil.which('ffmpeg') and shutil.which('ffprobe') and find_spec('PIL'), 'FFmpeg and Pillow required')
+    def test_finish_cut_never_renders_legacy_text_or_subtitle_streams(self):
+        final = self.site / 'final.mp4'
+        shots = [dict(framing=f, overlay='This legacy subtitle must never be drawn')
+                 for f in ('wide', 'medium', 'close')]
+        def encode(args, **kwargs):
+            final.write_bytes(b'encoded-video')
+        with patch.object(editor.subprocess, 'run', side_effect=encode) as process, \
+                patch.object(editor, 'probe', return_value=(6.0, '720p', '9:16')):
+            editor.finish_cut(self.site / 'motion.mp4', shots, final)
+        args = process.call_args.args[0]
+        filters = args[args.index('-filter_complex') + 1]
+        self.assertEqual(args.count('-i'), 1)
+        self.assertEqual(args[args.index('-map') + 1], '[out]')
+        self.assertIn('concat=n=3:v=1:a=0', filters)
+        self.assertIn('-an', args)
+        for text in ('overlay', 'drawtext', 'subtitles', 'legacy subtitle'):
+            self.assertNotIn(text, ' '.join(args))
+        self.assertEqual(list(self.site.glob('shot-*.png')), [])
+
+    @unittest.skipUnless(shutil.which('ffmpeg') and shutil.which('ffprobe'), 'FFmpeg required')
     def test_actual_edit_archive_and_repeat(self):
         raw = editor.SITE/'generated/video-36dc967ec3fc7e4cd1060f94.mp4'
         self.renderer.return_value=raw

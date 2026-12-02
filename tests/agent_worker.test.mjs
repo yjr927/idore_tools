@@ -29,6 +29,8 @@ test('compiles a fixed multimodal prompt with pinned images and no model host cr
   assert.deepEqual(Object.keys(payload).sort(),['messages','model','response_format']);
   assert.equal(payload.response_format.json_schema.strict,true);
   assert.equal(payload.messages[0].role,'system');
+  assert.match(payload.messages[0].content,/No subtitles, on-screen text/);
+  assert.deepEqual(payload.response_format.json_schema.schema.properties.shots.items.properties.overlay.enum,['']);
   assert.equal(payload.messages[1].content.at(-1).image_url.url,image);
   assert.equal(payload.model,s.model);
   assert.equal((await call('request',null,'GET')).status,405);
@@ -94,14 +96,15 @@ test('accepts only matched photo, valid copy and source, handles hold without si
   const s = sample(), plan = script();
   const accept = value => call('accept', {slate:s, response:JSON.stringify(value)});
   const reply = await accept(plan);
-  assert.deepEqual(await reply.json(),plan);
+  assert.deepEqual(await reply.json(),{...plan,shots:plan.shots.map(s=>({...s,overlay:''}))});
+  assert.equal((await accept({...plan,shots:plan.shots.map(s=>({...s,overlay:''}))})).status,200);
   assert.deepEqual(await (await accept({decision:'hold'})).json(),{decision:'hold'});
   for (const mutate of [
     x => {x.trend_id='other';},
     x => {x.shots[0].photo_id='unknown';},
-    x => {x.shots[0].overlay='watch till the end';},
+    x => {x.shots[0].overlay={text:'invalid'};},
     x => {x.hashtags[0]='#viral';},
-    x => {x.caption=x.shots[0].overlay;},
+    x => {x.caption='';},
   ]) {
     const bad=script(); mutate(bad);
     assert.equal((await accept(bad)).status,422);

@@ -29,6 +29,10 @@ BASE = 'https://openrouter.ai/api/v1'
 MAX_JSON_BYTES = 4 * 1024 * 1024
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
 MAX_VIDEO_BYTES = 128 * 1024 * 1024
+NO_SCREEN_TEXT = ('Mandatory final-video requirement: no subtitles, captions, on-screen text, lettering, '
+                  'title cards, labels, logos or watermarks in any frame. Do not copy text or graphics from '
+                  'reference media. Any requested publishing caption or hashtags are separate metadata '
+                  'and must never appear inside the video. This requirement overrides conflicting text requests.')
 MODEL_PATTERN = re.compile(r'bytedance/seedance-[a-z0-9][a-z0-9.\-]{0,80}\Z')
 REMOTE_PATTERN = re.compile(r'[A-Za-z0-9_-]{1,160}\Z')
 LOCAL_PATTERN = re.compile(r'video-[a-f0-9]{32}\Z')
@@ -366,9 +370,10 @@ class VideoService:
         model = _text(body.get('model'), '模型', 120)
         if not MODEL_PATTERN.fullmatch(model):
             raise VideoError('请选择明确的 bytedance/seedance 模型，不会自动替换模型。')
-        prompt = _text(body.get('prompt'), '生成描述', 12000)
+        prompt = _text(body.get('prompt'), '生成描述', 12000 - len(NO_SCREEN_TEXT) - 2)
         if self._key and self._key in prompt:
             raise VideoError('生成描述不能包含 API Key。')
+        prompt += '\n\n' + NO_SCREEN_TEXT
         mode = body.get('mode')
         if mode not in ('text', 'frames', 'references'):
             raise VideoError('请选择文字、首尾帧或参考素材生成方式。')
