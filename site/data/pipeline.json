@@ -14,10 +14,10 @@
       "approval": {
         "status": "pending"
       },
-      "status": "rendering_clay",
-      "stage": "clay",
+      "status": "generating_video",
+      "stage": "video",
       "error_code": "",
-      "message": "正在把提取的动作渲染为无脸白模。",
+      "message": "白模已保存，正在提交角色动作视频。",
       "source_url": "https://www.tiktok.com/@shob777/video/7708009813573209351",
       "source_title": "ILLIT 单人西装舞：扶腰侧摆、抬膝与脸侧手势",
       "source_snapshot": {
@@ -117,8 +117,8 @@
           "likes": "332.2K"
         }
       },
-      "updated_at": "2026-12-02T23:46:06.781527Z",
-      "revision": "3f8ed71f7b7ba2cc7c7ccee0b99d6a8dbf1ce9f9dc199cd74168bafcf044f456",
+      "updated_at": "2026-12-02T23:47:30.969953Z",
+      "revision": "392e8498d01f9d9ae1c70f3fd8c401bacd7ede9d9cf0548d1ba37b667f3e9067",
       "source_scan_count": 1,
       "eligible_trend_count": 1,
       "planner_hold_reason": "The approved identity photo is styles_ready=false, but this trend requires the documented suit outfit and no transformation support is available in the supplied image set.",
@@ -257,7 +257,9 @@
         "source_pixels_used": false,
         "duration": 6
       },
-      "clay_reference_url": "https://raw.githubusercontent.com/yjr927/idore_tools/f49c3703bbf29167cb4fc0debc27db64485d3ad9/site/generated/clay-7708009813573209351.mp4"
+      "clay_reference_url": "https://raw.githubusercontent.com/yjr927/idore_tools/f49c3703bbf29167cb4fc0debc27db64485d3ad9/site/generated/clay-7708009813573209351.mp4",
+      "submission_reserved": true,
+      "model": "bytedance/seedance-2.5"
     },
     {
       "id": "agent-2026-12-02-afternoon",
@@ -1868,7 +1870,7 @@
     ],
     "duo_generation_status": "enabled"
   },
-  "updated_at": "2026-12-02T23:47:29.473403Z",
+  "updated_at": "2026-12-02T23:47:30.970032Z",
   "source_queue": [
     {
       "id": "source-7712632646970494222",
