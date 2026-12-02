@@ -249,7 +249,14 @@
       "original_watched": true,
       "kind": "hands",
       "transformation": "none",
-      "motion_summary": "实际播放26秒原片并检查开场、中后段：确切1名可见表演者，背景未见其他人物，夜间楼宇前固定低机位全身构图。前6秒分腿站立、双手扶腰，左右移重心屈膝并偏头；后段抬膝配单臂上举、手靠下巴/脸侧、另一臂向侧展开，随后侧踢与向前伸手。黑外套、白衬衫、蓝领带、灰西裤和黑鞋保持一致，未见妆容/换装转场。按西装衬衫领带的男生角色造型用途分组male，可编辑选角Matthew；不是对原人物真实性别的判断。页面@ILLIT及#youreunderarrest和实播动作支持K-pop主题。页面11-14，扩展至30天窗口，不宣称本周首创或美国热榜。"
+      "motion_summary": "实际播放26秒原片并检查开场、中后段：确切1名可见表演者，背景未见其他人物，夜间楼宇前固定低机位全身构图。前6秒分腿站立、双手扶腰，左右移重心屈膝并偏头；后段抬膝配单臂上举、手靠下巴/脸侧、另一臂向侧展开，随后侧踢与向前伸手。黑外套、白衬衫、蓝领带、灰西裤和黑鞋保持一致，未见妆容/换装转场。按西装衬衫领带的男生角色造型用途分组male，可编辑选角Matthew；不是对原人物真实性别的判断。页面@ILLIT及#youreunderarrest和实播动作支持K-pop主题。页面11-14，扩展至30天窗口，不宣称本周首创或美国热榜。",
+      "clay_path": "generated/clay-7708009813573209351.mp4",
+      "clay_sha256": "a9de4b70069da9ff0e43d1586eb509cbc9f923865964757108992f361e1a5666",
+      "clay_quality": {
+        "hand_missing_warning": false,
+        "source_pixels_used": false,
+        "duration": 6
+      }
     },
     {
       "id": "agent-2026-12-02-afternoon",
@@ -1860,7 +1867,7 @@
     ],
     "duo_generation_status": "enabled"
   },
-  "updated_at": "2026-12-02T23:46:06.781604Z",
+  "updated_at": "2026-12-02T23:47:27.655699Z",
   "source_queue": [
     {
       "id": "source-7712632646970494222",
