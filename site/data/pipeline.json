@@ -7,14 +7,15 @@
       "created_at": "2026-12-02T14:07:11.922615Z",
       "sequence_slot": "2026-12-02-morning",
       "title": "TikTok 热门复刻",
-      "source_scan_count": 20,
-      "eligible_trend_count": 3,
-      "status": "waiting_material",
-      "stage": "matching",
-      "message": "等待能提取动作、已确认造型变化，并有同分组角色照片的原片。",
+      "source_scan_count": 21,
+      "eligible_trend_count": 1,
+      "status": "agent_planning",
+      "stage": "planning",
+      "message": "正在向 OpenRouter 提交分镜策划请求。",
       "error_code": "",
-      "updated_at": "2026-12-02T14:07:11.925897Z",
-      "revision": "0ff948ed7f41b5ec8c37a15bee9ed64b4aac65158124336ddff64e678813234b"
+      "updated_at": "2026-12-02T16:07:48.752720Z",
+      "revision": "c57574163e705b2449f3869c2dd1e675f54cbfcc8b9b8cb92bd81a03e30cd8c6",
+      "plan_reserved_at": "2026-12-02T16:07:48.752696Z"
     },
     {
       "id": "remake-matthew-bizzyboom-20261201",
@@ -1189,5 +1190,5 @@
     ],
     "duo_generation_status": "waiting_motion_support"
   },
-  "updated_at": "2026-12-02T16:04:42.939555Z"
+  "updated_at": "2026-12-02T16:07:48.752759Z"
 }
