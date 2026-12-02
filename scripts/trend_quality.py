@@ -102,7 +102,37 @@ def reproducible_observation(row):
             and (checks.get('repetitive') is True or checks.get('fixed_camera') is True))
 
 
-def eligible_trend(row):
-    # No minimum views/likes. Single and multiple performers can be collected;
-    # the generation route separately checks whether its tracker supports them.
+def participant_count(row):
+    """Return observed performers, never infer exactly two from legacy solo=False."""
+    if not isinstance(row, dict) or row.get('original_watched') is not True:
+        return None
+    checks = row.get('checks')
+    if not isinstance(checks, dict) or type(checks.get('solo')) is not bool:
+        return None
+    count = row.get('participant_count')
+    if count is None:
+        return 1 if checks['solo'] is True else None
+    if type(count) is not int or not 1 <= count <= 20 or checks['solo'] != (count == 1):
+        return None
+    return count
+
+
+def collection_eligible(row):
+    """Current scope: male-role solo motion, or exactly two-person dance.
+
+    material_group describes role suitability, not the source person's gender.
+    Duo casting is an editorial choice and does not require a material group.
+    """
+    count = participant_count(row)
+    return (count == 1 and row.get('material_group') == 'male' and row.get('kind') in ('hands', 'transition')
+            or count == 2 and row.get('kind') == 'hands')
+
+
+def evidence_qualified_trend(row):
+    """Keep the original evidence contract available for immutable v3 replays."""
     return reproducible_observation(row) and len(verified_peers(row)) >= 2
+
+
+def eligible_trend(row):
+    # No minimum views/likes. Collection scope and motion evidence are independent.
+    return collection_eligible(row) and evidence_qualified_trend(row)

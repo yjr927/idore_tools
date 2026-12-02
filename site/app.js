@@ -14,7 +14,7 @@ const statuses = {
 const kindLabels = { hands: '手势 / 舞蹈', transition: '变装 / 妆容', pov: '表情 / POV' };
 const topicLabels = { kpop: 'K-pop', virtual_idol: '虚拟偶像', unknown: '主题待分类' };
 const materialLabels = { male: '男生素材', female: '女生素材', mixed: '混合素材', unknown: '素材分区待确认' };
-const castLabels = { solo: '单人', group: '多人', unknown: '人数待确认' };
+const castLabels = { solo: '单人', duo: '双人', group: '多人 / 未细分', unknown: '人数待确认' };
 const transformationLabels = { makeup: '变妆', outfit: '换装', makeup_and_outfit: '变妆 + 换装', none: '无变妆 / 换装', unknown: '变装情况待确认' };
 const favoriteKey = 'idore-tiktok-discovery-favorites-v1';
 let data = { videos: [], runs: [] };
@@ -75,13 +75,20 @@ function captureMoment(video) {
   return dateParts(video.first_seen_at) ? video.first_seen_at : video.last_seen_at;
 }
 function topicOf(video) { return Object.hasOwn(topicLabels, video.trend_category) ? video.trend_category : 'unknown'; }
+function observedParticipantCount(source) {
+  if (source?.original_watched !== true || typeof source.checks?.solo !== 'boolean') return null;
+  const count = source.participant_count;
+  if (count == null) return source.checks.solo === true ? 1 : null;
+  return Number.isInteger(count) && count >= 1 && count <= 20 && source.checks.solo === (count === 1) ? count : null;
+}
 function axisObservation(video, axis) {
   const observations = (Array.isArray(video.observations) ? video.observations : []).filter(item => item && typeof item === 'object' && Number.isFinite(new Date(item.observed_at).getTime()) && (axis === 'material' ? Object.hasOwn(item, 'material_group') : item.checks && Object.hasOwn(item.checks, 'solo'))).sort((a, b) => new Date(b.observed_at) - new Date(a.observed_at));
   const observation = observations[0];
   const source = observation || video;
   const watched = observation ? observation.original_watched === true : workObservation(video);
-  const value = axis === 'material' ? (watched && Object.hasOwn(materialLabels, source.material_group) ? source.material_group : 'unknown') : (watched && source.checks?.solo === true ? 'solo' : watched && source.checks?.solo === false ? 'group' : 'unknown');
-  return { value, at: observation ? new Date(observation.observed_at).getTime() : null };
+  const count = watched ? observedParticipantCount(source) : null;
+  const value = axis === 'material' ? (watched && Object.hasOwn(materialLabels, source.material_group) ? source.material_group : 'unknown') : (count === 1 ? 'solo' : count === 2 ? 'duo' : watched && source.checks?.solo === false ? 'group' : 'unknown');
+  return { value, count, at: observation ? new Date(observation.observed_at).getTime() : null };
 }
 function materialOf(video) {
   const fact = axisObservation(video, 'material');
@@ -96,6 +103,12 @@ function castOf(video) {
   const newerCapture = fact.value !== 'unknown' && fact.at !== null && fact.at > new Date(video.material_classification?.observed_at).getTime();
   if (Object.hasOwn(castLabels, reviewed) && !newerCapture) return reviewed === 'unknown' || video.material_classification.original_watched === true ? reviewed : 'unknown';
   return fact.value;
+}
+function currentCollectionScope(video) {
+  const subjects = castOf(video);
+  const count = axisObservation(video, 'cast').count;
+  return workObservation(video) && (count === 1 && subjects === 'solo' && materialOf(video) === 'male' && ['hands', 'transition'].includes(video.kind)
+    || count === 2 && subjects === 'duo' && video.kind === 'hands');
 }
 function transformationOf(video) { return Object.hasOwn(transformationLabels, video.transformation) ? video.transformation : 'unknown'; }
 function generationRoute(video) {
@@ -367,7 +380,7 @@ function videoCard(video) {
   const preview = el('button', 'button primary small', '▶ 查看原片'); preview.type = 'button'; preview.addEventListener('click', () => openPreview(video));
   actions.append(preview, externalLink('TikTok 打开 ↗', canonical.url, 'button small'));
   const replicate = el('a', 'button small', '用我的角色跟拍 ↗');
-  const createParams = new URLSearchParams({reference: canonical.url, material: materialOf(video), cast: castOf(video)});
+  const createParams = new URLSearchParams({reference: canonical.url, material: materialOf(video), cast: castOf(video) === 'duo' ? 'group' : castOf(video)});
   replicate.href = `./create.html?${createParams}`;
   replicate.title = '打开网站创作台，选择角色并使用这条 TikTok 原片生成';
   actions.append(replicate);
@@ -378,7 +391,7 @@ function renderVideos() {
   const collected = data.videos.filter(video => video && videoUrl(video.url));
   const groups = {
     collected,
-    qualified: collected.filter(video => video.qualified_trend === true),
+    qualified: collected.filter(video => video.qualified_trend === true && currentCollectionScope(video)),
     named: collected.filter(isNamed)
   };
   const valid = groups[trendView];

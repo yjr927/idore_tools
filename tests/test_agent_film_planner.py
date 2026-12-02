@@ -94,22 +94,25 @@ class PlannerTests(unittest.TestCase):
                     planner([reference], [photo(group)], slot=wrong_slot, api_key='fake-key',
                             client=lambda *_: self.fail('unexpected request for unapproved source'))
 
-    def test_worker_directs_one_openrouter_inference_for_each_cast(self):
-        for g in ('male', 'female'):
-            with self.subTest(group=g):
-                calls = []
-                film = plan_film([trend(g)], [photo('male'), photo('female')], slot='evening',
-                                 api_key='fake-key', client=transport(decision(g), calls))
-                self.assertEqual([(url,key) for url,_,key in calls], [(WORKER+'request',None),(OPENROUTER,'fake-key'),(WORKER+'accept',None)])
-                self.assertEqual(calls[0][1]['photos'][0]['photo_id'],'role-'+g)
-                self.assertEqual(calls[1][1]['response_format']['type'],'json_schema')
-                self.assertNotIn('fake-key', json.dumps([payload for _,payload,_ in calls]))
-                self.assertEqual((film['provider'], film['execution_host'], film['material_group'], film['photo_ids']),
-                                 ('openrouter','cloudflare', g, ['role-'+g]))
-                self.assertTrue(film['model'].startswith('openai/'))
-                self.assertTrue(all(shot['overlay'] == '' for shot in film['shots']))
-                self.assertEqual(film['caption'], film['hook'])
-                self.assertEqual(film['source_url'], trend()['url'])
+    def test_worker_directs_one_openrouter_inference_for_male_solo_only(self):
+        calls = []
+        film = plan_film([trend('male')], [photo('male'), photo('female')], slot='evening',
+                         api_key='fake-key', client=transport(decision('male'), calls))
+        self.assertEqual([(url,key) for url,_,key in calls], [(WORKER+'request',None),(OPENROUTER,'fake-key'),(WORKER+'accept',None)])
+        self.assertEqual(calls[0][1]['photos'][0]['photo_id'],'role-male')
+        self.assertEqual(calls[1][1]['response_format']['type'],'json_schema')
+        self.assertNotIn('fake-key', json.dumps([payload for _,payload,_ in calls]))
+        self.assertEqual((film['provider'], film['execution_host'], film['material_group'], film['photo_ids']),
+                         ('openrouter','cloudflare', 'male', ['role-male']))
+        self.assertTrue(film['model'].startswith('openai/'))
+        self.assertTrue(all(shot['overlay'] == '' for shot in film['shots']))
+        self.assertEqual(film['caption'], film['hook'])
+        self.assertEqual(film['source_url'], trend()['url'])
+        # Even an available matching female photo cannot override collection scope.
+        with self.assertRaises(FilmPlanError) as rejected:
+            plan_film([trend('female')], [photo('female')], slot='evening', api_key='fake-key',
+                      client=lambda *_: self.fail('out-of-scope source reached a provider'))
+        self.assertEqual(rejected.exception.code, 'waiting_trend')
 
     def test_empty_new_overlays_and_legacy_overlay_copy_are_both_recoverable(self):
         for overlay in ('', 'Old subtitle from a saved plan'):
@@ -129,8 +132,8 @@ class PlannerTests(unittest.TestCase):
             (dict(trend(), id='tiktok-7700000000000000001'), photo(), 'waiting_trend'),
             (trend('unknown'), photo(), 'waiting_trend'),
             (dict(trend(),transformation='makeup'), photo(), 'waiting_material'),
-            (trend('female'), photo('male'), 'waiting_material'),
-            (dict(trend(), checks={'solo':False, 'fixed_camera':True}), photo(), 'waiting_material'),
+            (trend('female'), photo('male'), 'waiting_trend'),
+            (dict(trend(), checks={'solo':False, 'fixed_camera':True}), photo(), 'waiting_trend'),
             (trend(), dict(photo(), enabled=False), 'waiting_material'),
             (trend(), dict(photo(), image_url='https://example.com/f.png'), 'waiting_material'),
         ]

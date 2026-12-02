@@ -70,6 +70,7 @@ class TikTokPublicTests(unittest.TestCase):
     def test_observed_duo_with_no_metrics_is_accepted_but_search_anchor_is_not(self):
         row = self.row()
         row.update(original_watched=True, motion_summary='Two visible characters repeat a short hand gesture.',
+                   participant_count=2, material_group='unknown',
                    recreation_notes='Clear separated hands and fixed framing support a motion remake.',
                    checks={'solo': False, 'repetitive': True, 'fixed_camera': True},
                    related_videos=[{'url': f'https://www.tiktok.com/@peer{i}/video/769949738518511950{i}',
@@ -80,6 +81,10 @@ class TikTokPublicTests(unittest.TestCase):
         self.assertEqual(len(result['videos']), 1)
         self.assertIsNone(result['videos'][0]['metrics']['views'])
         self.assertFalse(result['videos'][0]['checks']['solo'])
+        del row['participant_count']
+        rejected = collector.build_result({'videos': [], 'runs': []}, [row], [{'status': 'ok'}], STAMP, STAMP)
+        self.assertEqual(rejected['videos'], [])
+        self.assertEqual(rejected['runs'][0]['status'], 'empty')
 
     def test_manual_public_attempt_preserves_work_history_import_ids_and_daily_slots(self):
         historical = {"id": "work-old", "video_snapshots": [{"url": URL, "title": "Original title"}]}

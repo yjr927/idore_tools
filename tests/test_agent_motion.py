@@ -158,8 +158,8 @@ class AgentMotionTests(unittest.TestCase):
         self.assertEqual(row['source_peers'],[])
 
     def test_only_vetted_sources_with_approved_same_group_role_can_reach_openai(self):
-        for changes, status in [({'recreation_notes':''}, 'waiting_trend'), ({'checks':{'solo':False,'fixed_camera':True}}, 'waiting_material'),
-            ({'material_group':'female'},'waiting_material'), ({'kind':'pov'},'waiting_trend'),
+        for changes, status in [({'recreation_notes':''}, 'waiting_trend'), ({'checks':{'solo':False,'fixed_camera':True}}, 'waiting_trend'),
+            ({'material_group':'female'},'waiting_trend'), ({'kind':'pov'},'waiting_trend'),
             ({'transformation':'unknown'},'waiting_material')]:
             original = copy.deepcopy(self.source)
             self.source.update(changes)

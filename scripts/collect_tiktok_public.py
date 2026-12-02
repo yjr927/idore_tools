@@ -19,9 +19,9 @@ from urllib.parse import urlencode, urlsplit
 import uuid
 
 DEFAULT_QUERIES = (
-    ("hands", "easy hand dance trend"),
-    ("transition", "outfit transition trend"),
-    ("hands", "duo synchronized hand dance trend"),
+    ("hands", "male solo easy hand dance trend"),
+    ("transition", "male solo outfit transition trend"),
+    ("hands", "two person synchronized dance trend"),
 )
 MAX_QUERIES = 3
 MAX_VIDEOS = 8
@@ -78,7 +78,7 @@ def candidate_from_anchor(anchor, kind, query, source_url, stamp):
         "source": "TikTok 公开搜索页", "source_url": source_url,
         "search_query": query, "source_kind": "tiktok_public_browser",
         "assessment": "待看原片",
-        "assessment_note": "仅从 TikTok 公开搜索页发现具体视频链接。尚未观看原片核验单人、重复动作、固定机位或多个作者跟拍同一玩法。",
+        "assessment_note": "仅从 TikTok 公开搜索页发现具体视频链接。尚未实看核验男生角色适用性、单人或明确双人舞、重复动作、固定机位及不同作者的同玩法跟拍；搜索词不作为分类证据。",
         "motion_verified": False, "trend_verified": False, "favorite": False,
         "availability": "仅发现公开链接；播放待确认",
     }
@@ -135,9 +135,9 @@ def build_result(previous, new_rows, reports, started_at, finished_at, failure=N
         status, message = "failed", failure
     elif found:
         status = "succeeded" if successes == len(reports) else "partial"
-        message = f"已核实 {found} 条动作可复刻且有不同创作者跟拍的候选，新增 {added} 条。"
+        message = f"已核实 {found} 条男生单人或双人舞候选，动作可复刻且有不同创作者跟拍，新增 {added} 条。"
     elif leads:
-        status, message = "empty", f"发现 {leads} 条搜索线索，均缺少原片实看、可复刻动作依据或不同创作者跟拍证据。"
+        status, message = "empty", f"发现 {leads} 条搜索线索，尚未满足男生单人／明确双人舞范围，或缺少原片实看、可复刻动作依据和不同创作者跟拍证据。"
     elif blocked:
         status, message = "blocked", "TikTok 公开页面未返回可读取的视频列表；可能需要登录或人工验证。已有候选保留。"
     elif successes:

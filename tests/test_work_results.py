@@ -102,6 +102,7 @@ class WorkResultsTests(unittest.TestCase):
 
     def test_duo_is_collected_without_relabeling_it_as_solo(self):
         raw = payload_v3()
+        raw['videos'][0]['participant_count'] = 2
         raw['videos'][0]['checks'].update(solo=False, repetitive=False, fixed_camera=True)
         raw['videos'][0]['motion_summary'] = '两人同框，固定机位同步手势，双手清楚可见。'
         raw['videos'][0]['recreation_notes'] = '两人的分开站位与简单同步手势适合规划双人动作，等待制作支持。'
@@ -111,6 +112,79 @@ class WorkResultsTests(unittest.TestCase):
         self.assertTrue(row['motion_verified'])
         self.assertFalse(row['checks']['solo'])
         self.assertFalse(result['runs'][0]['video_snapshots'][0]['checks']['solo'])
+        for source in (row, row['observations'][0], result['runs'][0]['video_snapshots'][0]):
+            self.assertEqual(source['participant_count'], 2)
+
+    def test_new_scope_rejects_female_solo_and_unconfirmed_or_larger_groups(self):
+        for updates in ({'material_group': 'female'}, {'material_group': 'mixed'}, {'material_group': 'unknown'},
+                        {'checks': {'solo': False, 'fixed_camera': True, 'repetitive': True}},
+                        {'participant_count': 3, 'checks': {'solo': False, 'fixed_camera': True, 'repetitive': True}}):
+            raw = payload_v3()
+            raw['videos'][0].update(updates)
+            with self.subTest(updates=updates), self.assertRaises(work.WorkResultError):
+                work.merge_work_results({}, raw)
+
+    def test_duo_dance_does_not_infer_source_gender_but_duo_transition_is_out_of_scope(self):
+        for group in work.MATERIAL_GROUPS:
+            raw = payload_v3()
+            row = raw['videos'][0]
+            row.update(material_group=group, participant_count=2)
+            row['checks']['solo'] = False
+            with self.subTest(group=group):
+                saved = work.merge_work_results({}, raw)['videos'][0]
+                self.assertEqual(saved['material_group'], group)
+                self.assertEqual(saved['participant_count'], 2)
+            row['kind'] = 'transition'
+            with self.assertRaises(work.WorkResultError):
+                work.merge_work_results({}, raw)
+
+    def test_participant_count_is_bounded_consistent_and_optional_for_old_solo_evidence(self):
+        for invalid in (True, False, 0, -1, 21, 2.0, '2', [], {}):
+            raw = payload_v3()
+            raw['videos'][0]['participant_count'] = invalid
+            with self.subTest(invalid=invalid), self.assertRaises(work.WorkResultError):
+                work.validate_payload(raw)
+        for solo, count in ((True, 2), (False, 1), (None, 2)):
+            raw = payload_v3()
+            raw['videos'][0]['participant_count'] = count
+            raw['videos'][0]['checks']['solo'] = solo
+            with self.subTest(solo=solo, count=count), self.assertRaises(work.WorkResultError):
+                work.validate_payload(raw)
+        for count in (None, 1):
+            raw = payload_v3()
+            raw['videos'][0]['participant_count'] = count
+            self.assertEqual(work.merge_work_results({}, raw)['videos'][0]['participant_count'], count)
+        old = work.merge_work_results({}, payload_v3())
+        self.assertNotIn('participant_count', old['videos'][0])
+
+    def test_pre_scope_v3_runs_replay_without_inventing_counts_or_changing_history(self):
+        for changes in ({'material_group': 'female'}, {'checks': {'solo': False, 'repetitive': True, 'fixed_camera': True}}):
+            raw = payload_v3()
+            raw['videos'][0].update(changes)
+            previous = merge_archived_fixture({}, raw)
+            self.assertEqual(work.merge_work_results(previous, raw), previous)
+            self.assertNotIn('participant_count', previous['videos'][0])
+            changed = copy.deepcopy(raw)
+            changed['run_id'] = 'attempt-scope-bypass'
+            with self.assertRaises(work.WorkResultError):
+                work.merge_work_results(previous, changed)
+            changed['run_id'] = raw['run_id']
+            changed['message'] = 'not an exact replay'
+            with self.assertRaises(work.WorkResultError):
+                work.merge_work_results(previous, changed)
+
+    def test_new_observation_does_not_reuse_a_stale_exact_count(self):
+        first = payload_v3()
+        first['videos'][0]['participant_count'] = 2
+        first['videos'][0]['checks']['solo'] = False
+        previous = work.merge_work_results({}, first)
+        snapshot = copy.deepcopy(previous['runs'][0]['video_snapshots'][0])
+        newer = payload_v3()
+        newer.update(run_id='newer-observation', observed_at='2026-11-11T13:00:00Z')
+        result = work.merge_work_results(previous, newer)
+        self.assertNotIn('participant_count', result['videos'][0])
+        self.assertTrue(result['videos'][0]['checks']['solo'])
+        self.assertEqual(result['runs'][1]['video_snapshots'][0], snapshot)
 
     def test_new_rule_does_not_fill_old_missing_motion_or_peer_evidence(self):
         old = merge_archived_fixture({}, payload())

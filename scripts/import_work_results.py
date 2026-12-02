@@ -6,6 +6,8 @@ Each video has exactly url, title, kind, original_watched, motion_summary, check
 recreation_notes, published_at, published_text, metrics, related_videos, music_name.
 Input v3 adds optional original public metric labels and requires observed motion
 feasibility plus two independently watched remakes. Existing v1/v2 runs can replay.
+v3 also accepts optional participant_count, an observed 1..20 or null. New runs
+accept male-role solo motion or exactly two-person dance; old runs replay unchanged.
 Input v2 adds trend_category, material_group and transformation to each video;
 it selects at most four videos and two per topic per America/New_York day.
 Same-day rechecks keep the existing reservation. Reservations outlive run history.
@@ -35,9 +37,9 @@ import sys
 from zoneinfo import ZoneInfo
 
 try:
-    from scripts.trend_quality import PublicPageError, canonical_video, eligible_trend, observed_count_matches, reproducible_observation
+    from scripts.trend_quality import PublicPageError, canonical_video, collection_eligible, evidence_qualified_trend, observed_count_matches, reproducible_observation
 except ModuleNotFoundError:  # CLI entry point from scripts/
-    from trend_quality import PublicPageError, canonical_video, eligible_trend, observed_count_matches, reproducible_observation
+    from trend_quality import PublicPageError, canonical_video, collection_eligible, evidence_qualified_trend, observed_count_matches, reproducible_observation
 
 
 TOP_KEYS = {"schema_version", "run_id", "observed_at", "status", "message", "videos"}
@@ -60,7 +62,7 @@ MAX_TOPIC_VIDEOS = 2
 SOURCE = "ChatGPT Work 云端浏览器"
 SNAPSHOT_KEYS = (
     "id", "video_id", "url", "title", "author", "kind", "original_watched",
-    "motion_summary", "checks", "recreation_notes", "published_at", "published_text",
+    "motion_summary", "checks", "participant_count", "recreation_notes", "published_at", "published_text",
     "metrics", "metric_display", "qualified_trend", "related_videos", "music_name", "motion_verified", "trend_verified",
     "source", "source_url", "source_kind", "assessment", "assessment_note",
 )
@@ -153,6 +155,8 @@ def validate_payload(payload):
         keys = VIDEO_KEYS | set(CLASSIFICATION_KEYS) if version >= 2 else VIDEO_KEYS
         if version == 3:
             keys = keys | {"metric_display"}
+            if isinstance(video, dict) and "participant_count" in video:
+                keys = keys | {"participant_count"}
         exact_object(video, keys, "视频")
         url, author, video_id = public_url(video["url"])
         if video_id in seen:
@@ -177,6 +181,13 @@ def validate_payload(payload):
                 raise WorkResultError("尚未观看原片时，transformation 必须为 unknown。")
         checks = exact_object(video["checks"], CHECK_KEYS, "checks")
         checks = {key: optional_bool(checks[key], "checks") for key in sorted(CHECK_KEYS)}
+        if "participant_count" in video:
+            count = video["participant_count"]
+            if count is not None and (type(count) is not int or not 1 <= count <= 20):
+                raise WorkResultError("participant_count 必须为 1–20 的实际观察整数或 null。")
+            if count is not None and (not seen_original or checks["solo"] is not (count == 1)):
+                raise WorkResultError("participant_count 需实看原片，且必须与 checks.solo 一致。")
+            classification["participant_count"] = count
         metrics = exact_object(video["metrics"], METRIC_KEYS, "metrics")
         metrics = {key: metric(metrics[key]) for key in sorted(METRIC_KEYS)}
         published = date_value(video["published_at"], "published_at", True)
@@ -210,7 +221,7 @@ def validate_payload(payload):
             "published_at": published, "published_text": public_text(video["published_text"], "published_text", 100),
             "metrics": metrics, "related_videos": related_clean,
             "music_name": public_text(video["music_name"], "music_name", 300)})
-        if version == 3 and not eligible_trend(cleaned[-1]):
+        if version == 3 and not evidence_qualified_trend(cleaned[-1]):
             raise WorkResultError("候选需实看原片、记录人数及可复刻的动作依据，并核实至少两位不同其他创作者的同玩法跟拍。")
     return {**({"action_required": "human_verification"} if intervention else {}), "schema_version": version, "run_id": ident, "observed_at": stamp, "status": status,
             "message": message, "videos": cleaned}
@@ -227,10 +238,10 @@ def normalized_video(video, stamp):
     }
     trend = video["original_watched"] and len(other_authors) >= 2
     note = video["motion_summary"] if video["original_watched"] else "原片尚未观看；动作与跟拍仍待核验。"
-    quality = {"qualified_trend": eligible_trend(video)} if "metric_display" in video else {}
+    quality = {"qualified_trend": evidence_qualified_trend(video)} if "metric_display" in video else {}
     if "metric_display" in video:
         motion = reproducible_observation(video)
-        trend = eligible_trend(video)
+        trend = evidence_qualified_trend(video)
     return {**copy.deepcopy(video), **quality, "id": "tiktok-" + video_id, "video_id": video_id,
         "author": author, "kinds": [video["kind"]], "url": url,
         "first_seen_at": stamp, "last_seen_at": stamp, "duration": None, "music_id": "",
@@ -348,13 +359,15 @@ def merge_work_results(previous, payload):
     clean = validate_payload(payload)
     if not isinstance(previous, dict) or not isinstance(previous.get("runs", []), list):
         raise WorkResultError("已有候选库格式无效。")
+    ident = clean["run_id"]
+    imports = previous.get("work_imports", {})
+    replay = isinstance(imports, dict) and ident in imports or any(isinstance(r, dict)
+        and ident in (r.get("id"), r.get("run_id")) for r in previous.get("runs", []))
     if clean["schema_version"] < 3 and clean["videos"]:
-        ident = clean["run_id"]
-        imports = previous.get("work_imports", {})
-        replay = isinstance(imports, dict) and ident in imports or any(isinstance(r, dict)
-            and ident in (r.get("id"), r.get("run_id")) for r in previous.get("runs", []))
         if not replay:
             raise WorkResultError("新的非空采集必须使用 v3，附上原片动作观察、可复刻依据和跨作者跟拍证据。")
+    if clean["videos"] and not replay and not all(collection_eligible(video) for video in clean["videos"]):
+        raise WorkResultError("新采集只收录适合男生角色的单人动作或明确两人的舞蹈；双人必须实看并填写 participant_count: 2。")
     return _merge_observation(previous, clean)
 
 
@@ -386,7 +399,7 @@ def _merge_observation(previous, clean):
         row = normalized_video(video, stamp)
         observation = {"run_id": clean["run_id"], "observed_at": stamp,
             **{key: copy.deepcopy(row[key]) for key in ("metrics", "metric_display", "qualified_trend", "original_watched", "motion_summary",
-                "checks", "recreation_notes", "related_videos", "motion_verified", "trend_verified") + CLASSIFICATION_KEYS if key in row}}
+                "checks", "participant_count", "recreation_notes", "related_videos", "motion_verified", "trend_verified") + CLASSIFICATION_KEYS if key in row}}
         existing = by_id.get(row["id"])
         if existing is None:
             row["observations"] = [observation]
@@ -400,6 +413,10 @@ def _merge_observation(previous, clean):
             if _timestamp(stamp) >= _timestamp(existing.get("last_seen_at")):
                 keep = {"first_seen_at": existing.get("first_seen_at", stamp), "favorite": existing.get("favorite", False)}
                 kinds = list(dict.fromkeys(existing.get("kinds", [existing.get("kind")]) + [row["kind"]]))
+                # An omitted optional count belongs to this observation; do not
+                # combine a stale exact count with newly observed solo/group.
+                if "participant_count" not in row:
+                    existing.pop("participant_count", None)
                 existing.update(row); existing.update(keep); existing["kinds"] = [kind for kind in kinds if kind]
             existing["observations"] = observations
     source_urls = list(dict.fromkeys([url for video in clean["videos"] for url in
