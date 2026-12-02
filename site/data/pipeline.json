@@ -14,10 +14,10 @@
       "approval": {
         "status": "pending"
       },
-      "status": "waiting_trend",
-      "stage": "matching",
+      "status": "agent_planning",
+      "stage": "planning",
       "error_code": "",
-      "message": "已为这条原片建立独立制作任务。",
+      "message": "正在向 OpenRouter 提交分镜策划请求。",
       "source_url": "https://www.tiktok.com/@shob777/video/7708009813573209351",
       "source_title": "ILLIT 单人西装舞：扶腰侧摆、抬膝与脸侧手势",
       "source_snapshot": {
@@ -117,8 +117,11 @@
           "likes": "332.2K"
         }
       },
-      "updated_at": "2026-12-02T23:38:34.534931Z",
-      "revision": "f0c1fcfa7e58d27c80ea82f278135480d91f4c529756ba03ddc736762423f39a"
+      "updated_at": "2026-12-02T23:38:35.607332Z",
+      "revision": "1a09481046cddc4a159d73350198c10669482606063992deeab20ae99c59482d",
+      "source_scan_count": 1,
+      "eligible_trend_count": 1,
+      "plan_reserved_at": "2026-12-02T23:38:35.607310Z"
     },
     {
       "id": "agent-2026-12-02-afternoon",
@@ -1729,7 +1732,7 @@
     ],
     "duo_generation_status": "enabled"
   },
-  "updated_at": "2026-12-02T23:38:34.534990Z",
+  "updated_at": "2026-12-02T23:38:35.607385Z",
   "source_queue": [
     {
       "id": "source-7712632646970494222",
