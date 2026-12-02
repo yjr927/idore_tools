@@ -14,10 +14,10 @@
       "approval": {
         "status": "pending"
       },
-      "status": "rendering_sequence",
-      "stage": "edit",
+      "status": "pending_review",
+      "stage": "gallery",
       "error_code": "",
-      "message": "动作复刻已完成，正在完成无字幕剪辑。",
+      "message": "成片和 TikTok 文案已保存。",
       "source_url": "https://www.tiktok.com/@shob777/video/7708009813573209351",
       "source_title": "ILLIT 单人西装舞：扶腰侧摆、抬膝与脸侧手势",
       "source_snapshot": {
@@ -117,8 +117,8 @@
           "likes": "332.2K"
         }
       },
-      "updated_at": "2026-12-02T23:50:41.630968Z",
-      "revision": "f5cc2d4f36b8fff8fecdc8fe6c2c3d07ee1a62f66154fbd445c1c9b10365d6a3",
+      "updated_at": "2026-12-02T23:50:46.764379Z",
+      "revision": "e4b86f203ebc21b31275117814aff74428852b5beade47d226a5b607c8994b2f",
       "source_scan_count": 1,
       "eligible_trend_count": 1,
       "planner_hold_reason": "The approved identity photo is styles_ready=false, but this trend requires the documented suit outfit and no transformation support is available in the supplied image set.",
@@ -260,7 +260,11 @@
       "clay_reference_url": "https://raw.githubusercontent.com/yjr927/idore_tools/f49c3703bbf29167cb4fc0debc27db64485d3ad9/site/generated/clay-7708009813573209351.mp4",
       "submission_reserved": true,
       "model": "bytedance/seedance-2.5",
-      "remote_id": "gen-vid-1796255252-81RuZm6Y76030BIfUFHV"
+      "remote_id": "gen-vid-1796255252-81RuZm6Y76030BIfUFHV",
+      "video_path": "generated/video-fb7b06ad7a69fcebfe74b8d8.mp4",
+      "poster_path": "generated/video-fb7b06ad7a69fcebfe74b8d8.jpg",
+      "sha256": "fb7b06ad7a69fcebfe74b8d8d3bf1d89dadeee16e1fce1ee28f0f390976751b4",
+      "generated_at": "2026-12-02T23:50:46.647008Z"
     },
     {
       "id": "agent-2026-12-02-afternoon",
@@ -1871,7 +1875,7 @@
     ],
     "duo_generation_status": "enabled"
   },
-  "updated_at": "2026-12-02T23:50:41.631027Z",
+  "updated_at": "2026-12-02T23:50:46.764439Z",
   "source_queue": [
     {
       "id": "source-7712632646970494222",

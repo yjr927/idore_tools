@@ -2,6 +2,97 @@
   "schema_version": 1,
   "items": [
     {
+      "id": "video-fb7b06ad7a69fcebfe74b8d8",
+      "title": "Matthew · ILLIT 单人西装舞：扶腰侧摆、抬膝与脸侧手势",
+      "character": "Matthew",
+      "material_group": "male",
+      "cast_type": "solo",
+      "created_at": "2026-12-02T23:50:46.647008Z",
+      "model": "bytedance/seedance-2.5",
+      "duration": 6.0,
+      "resolution": "720p",
+      "aspect_ratio": "9:16",
+      "video_path": "generated/video-fb7b06ad7a69fcebfe74b8d8.mp4",
+      "poster_path": "generated/video-fb7b06ad7a69fcebfe74b8d8.jpg",
+      "workflow_url": "https://github.com/yjr927/idore_tools/actions/runs/46997164022",
+      "kind": "character",
+      "sha256": "fb7b06ad7a69fcebfe74b8d8d3bf1d89dadeee16e1fce1ee28f0f390976751b4",
+      "timestamp_basis": "generation_completed",
+      "generation_method": "agent_motion",
+      "source_photo_ids": [
+        "material-1c7c4c0ab1c82e5b44bd8b6d"
+      ],
+      "source_photo_sha256": [
+        "548abd02a742d94571702a9573179eacd83b2f220f84f5dd68db7c39f98c12b1"
+      ],
+      "source_roles": [
+        "Matthew"
+      ],
+      "sequence_type": "trend_remake",
+      "sequence_slot": "source-7708009813573209351",
+      "planner": "openai",
+      "planner_model": "openai/gpt-5.4-mini",
+      "planner_provider": "openrouter",
+      "execution_host": "github_actions",
+      "trend_id": "tiktok-7708009813573209351",
+      "trend_verified": true,
+      "source_title": "ILLIT 单人西装舞：扶腰侧摆、抬膝与脸侧手势",
+      "source_url": "https://www.tiktok.com/@shob777/video/7708009813573209351",
+      "source_observed_at": "2026-12-02T16:02:58.765000+00:00",
+      "source_metrics": {
+        "views": null,
+        "likes": 332200
+      },
+      "source_metric_display": {
+        "views": "",
+        "likes": "332.2K"
+      },
+      "source_peers": [
+        {
+          "url": "https://www.tiktok.com/@iknownat/video/7707698477886737678",
+          "creator": "iknownat",
+          "note": "本轮重新实播；页面11-14。停车场两人前后站位，开场双手置腰/背后、分腿左右移重心并偏头；后段手从胸前靠近下巴、另一手扶腰配屈膝侧摆，与主片可辨认组合对应。衣着、场景和人数/站位不同，不是仅凭同音频。"
+        },
+        {
+          "url": "https://www.tiktok.com/@kiaramia.w/video/7709649970852367630",
+          "creator": "kiaramia.w",
+          "note": "本轮重新实播；页面11-19。舞室粉色球衣领舞，背景另有至少3名参与者。确认扶腰分腿侧摆、偏头的开场，以及后段手臂向侧展开配屈膝移重心的同款组合；场景、人数与幅度不同。仅作其他创作者跟拍证据，不作为符合1/2人限制的主候选。"
+        }
+      ],
+      "peer_count": 2,
+      "hook": "A quick side sway, then that knee lift hits clean.",
+      "caption": "A quick side sway, then that knee lift hits clean.",
+      "hashtags": [
+        "#KpopDance",
+        "#SuitDance",
+        "#SideSway",
+        "#KneeLift"
+      ],
+      "shots": [
+        {
+          "photo_id": "material-1c7c4c0ab1c82e5b44bd8b6d",
+          "framing": "wide",
+          "overlay": ""
+        },
+        {
+          "photo_id": "material-1c7c4c0ab1c82e5b44bd8b6d",
+          "framing": "medium",
+          "overlay": ""
+        },
+        {
+          "photo_id": "material-1c7c4c0ab1c82e5b44bd8b6d",
+          "framing": "close",
+          "overlay": ""
+        }
+      ],
+      "generated_at": "2026-12-02T23:50:46.647008Z",
+      "bytes": 1387977,
+      "source_id": "tiktok-7708009813573209351",
+      "generation_request_id": "agent-source-7708009813573209351",
+      "subtitles": false,
+      "text_overlay": false
+    },
+    {
       "id": "video-514808d799ec3299668b8579",
       "title": "Matthew",
       "character": "Matthew",
@@ -302,5 +393,5 @@
       "timestamp_basis": "workflow_artifact"
     }
   ],
-  "updated_at": "2026-12-02T15:54:07.423644Z"
+  "updated_at": "2026-12-02T23:50:46.763198Z"
 }
