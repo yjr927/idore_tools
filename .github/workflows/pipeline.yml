@@ -50,13 +50,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-          cache: pip
-          cache-dependency-path: requirements-motion.txt
-      - name: Install video and motion tools
+      - name: Check tools for existing media and review
+        timeout-minutes: 5
         run: |
-          python -m pip install --disable-pip-version-check -r requirements-motion.txt
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg blender xvfb
+          if ! command -v ffprobe >/dev/null || ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq ffmpeg
+          fi
       - name: Validate inputs and production transitions
         run: |
           python -m unittest discover -s tests -p 'test_openrouter_copy.py' -v
@@ -108,6 +108,7 @@ jobs:
       cancel-in-progress: false
     permissions:
       contents: read
+      actions: read
       pages: write
       id-token: write
     environment:
@@ -120,7 +121,16 @@ jobs:
           persist-credentials: false
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
+        id: pages_artifact
         with:
           path: site
-      - uses: actions/deploy-pages@v4
+          name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Identify the published revision
+        id: pages_revision
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - uses: ./.github/actions/deploy-pages
         id: deployment
+        with:
+          artifact_id: ${{ steps.pages_artifact.outputs.artifact_id }}
+          build_version: ${{ steps.pages_revision.outputs.sha }}
+          timeout: '360000'
