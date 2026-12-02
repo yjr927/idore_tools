@@ -2,6 +2,135 @@
   "schema_version": 1,
   "items": [
     {
+      "id": "duo-2026-12-02-morning",
+      "created_at": "2026-12-02T16:15:16.226643Z",
+      "sequence_slot": "2026-12-02-morning",
+      "generation_method": "duo_motion",
+      "approval": {
+        "status": "pending"
+      },
+      "source_snapshot": {
+        "id": "tiktok-7712632646970494222",
+        "url": "https://www.tiktok.com/@vinniebam0/video/7712632646970494222",
+        "title": "ILLIT 双人舞复查：扶腰侧摆与抬膝手势",
+        "source_kind": "chatgpt_work",
+        "original_watched": true,
+        "checks": {
+          "fixed_camera": true,
+          "repetitive": true,
+          "solo": false
+        },
+        "kind": "hands",
+        "motion_summary": "本轮重新实际播放26秒原片并检查开头、中后段和结尾：画面确切2名可见人物，没有看到第三人；夜间户外、固定低机位全身构图，前后错开站位。前6秒双脚分开，双手扶腰或置背后，重复左右移重心、屈膝与偏头。后段出现手臂横过胸前配抬膝、手到嘴/下巴附近、另一手扶腰及向前/侧伸手。前右深蓝卫衣与花朵黑裤、后左棕绿外套与拼布浅裤在所核查开场至结尾保持一致，未见换妆或换装。原片带POV及舞者标签文字，后续成片不复刻文字层。主题依据为原片ILLIT/K-pop标注与实播同款舞蹈；素材用途分组保留unknown，不判断真人性别。",
+        "recreation_notes": "确切双人，全身固定构图、开场重复侧摆和清晰手臂节拍适合拆分为动作参考。编辑选角固定Matthew＋Lumen；保持2人，不由旧solo=false推断人数。同步、手靠脸、腿部遮挡需检查。成片不含字幕、屏幕文字或水印，发布文案与hashtags单独保存。尚未生成测试；本Work只交接，不另行调用生成或发送TikTok。",
+        "related_videos": [
+          {
+            "url": "https://www.tiktok.com/@iknownat/video/7707698477886737678",
+            "original_watched": true,
+            "same_pattern": true,
+            "note": "本轮重新实播；页面11-14。停车场两人前后站位，开场双手置腰/背后、分腿左右移重心并偏头；后段手从胸前靠近下巴、另一手扶腰配屈膝侧摆，与主片可辨认组合对应。衣着、场景和人数/站位不同，不是仅凭同音频。"
+          },
+          {
+            "url": "https://www.tiktok.com/@kiaramia.w/video/7709649970852367630",
+            "original_watched": true,
+            "same_pattern": true,
+            "note": "本轮重新实播；页面11-19。舞室粉色球衣领舞，背景另有至少3名参与者。确认扶腰分腿侧摆、偏头的开场，以及后段手臂向侧展开配屈膝移重心的同款组合；场景、人数与幅度不同。仅作其他创作者跟拍证据，不作为符合1/2人限制的主候选。"
+          }
+        ],
+        "material_group": "unknown",
+        "material_classification": {
+          "observed_at": "2026-12-02T16:02:58.765000+00:00",
+          "material_group": "unknown",
+          "subject_group": "group",
+          "original_watched": true,
+          "method": "watched_original",
+          "source": "ChatGPT Work 素材分类复核",
+          "note": "依据原 Work 本轮实播观察 work-tiktok-20261202T160258Z-solo-duo：本轮重新实际播放26秒原片并检查开头、中后段和结尾：画面确切2名可见人物，没有看到第三人；夜间户外、固定低机位全身构图，前后错开站位。前6秒双脚分开，双手扶腰或置背后，重复左右移重心、屈膝与偏头。后段出现手臂横过胸前配抬膝、手到嘴/下巴附近、另一手扶腰及向前/侧伸手。前右深蓝卫衣与花朵黑裤、后左棕绿外套与拼布浅裤在所核查开场至结尾保持一致，未见换妆或换装。原片带POV及舞者标签文字，后续成片不复刻文字层。主题依据为原片ILLIT/K-pop标注与实播同款舞蹈；素材用途分组保留unknown，不判断真人性别。",
+          "participant_count": 2
+        },
+        "transformation": "none",
+        "last_seen_at": "2026-12-02T16:02:58.765000+00:00",
+        "metrics": {
+          "comments": 42,
+          "likes": 16200,
+          "shares": 332,
+          "views": null
+        },
+        "metric_display": {
+          "views": "",
+          "likes": "16.2K"
+        }
+      },
+      "duo_binding": [
+        "tiktok-7712632646970494222",
+        "https://www.tiktok.com/@vinniebam0/video/7712632646970494222",
+        "548abd02a742d94571702a9573179eacd83b2f220f84f5dd68db7c39f98c12b1",
+        "4ec0fb376d177ea1de4126d5f07fffbe221244f7d86cf76a8e645a09b510b1a2",
+        "bytedance/seedance-2.5",
+        "openai/gpt-5.4-mini"
+      ],
+      "source_id": "tiktok-7712632646970494222",
+      "source_url": "https://www.tiktok.com/@vinniebam0/video/7712632646970494222",
+      "trend_id": "tiktok-7712632646970494222",
+      "source_title": "ILLIT 双人舞复查：扶腰侧摆与抬膝手势",
+      "source_transformation": "none",
+      "source_material_group": "unknown",
+      "participant_count": 2,
+      "original_watched": true,
+      "trend_verified": true,
+      "source_peers": [
+        {
+          "url": "https://www.tiktok.com/@iknownat/video/7707698477886737678",
+          "creator": "iknownat",
+          "note": "本轮重新实播；页面11-14。停车场两人前后站位，开场双手置腰/背后、分腿左右移重心并偏头；后段手从胸前靠近下巴、另一手扶腰配屈膝侧摆，与主片可辨认组合对应。衣着、场景和人数/站位不同，不是仅凭同音频。"
+        },
+        {
+          "url": "https://www.tiktok.com/@kiaramia.w/video/7709649970852367630",
+          "creator": "kiaramia.w",
+          "note": "本轮重新实播；页面11-19。舞室粉色球衣领舞，背景另有至少3名参与者。确认扶腰分腿侧摆、偏头的开场，以及后段手臂向侧展开配屈膝移重心的同款组合；场景、人数与幅度不同。仅作其他创作者跟拍证据，不作为符合1/2人限制的主候选。"
+        }
+      ],
+      "peer_count": 2,
+      "character": "Matthew + Lumen",
+      "title": "Matthew + Lumen · Duo dance",
+      "source_roles": [
+        "Matthew",
+        "Lumen"
+      ],
+      "material_group": "male",
+      "cast_type": "group",
+      "model": "bytedance/seedance-2.5",
+      "source_photo_ids": [
+        "material-1c7c4c0ab1c82e5b44bd8b6d",
+        "material-0dc4fc36af9a8958048a479b"
+      ],
+      "source_photo_sha256": [
+        "548abd02a742d94571702a9573179eacd83b2f220f84f5dd68db7c39f98c12b1",
+        "4ec0fb376d177ea1de4126d5f07fffbe221244f7d86cf76a8e645a09b510b1a2"
+      ],
+      "character_image": "https://raw.githubusercontent.com/yjr927/idore_tools/d5045edb45a86ad43e42b22687a57e4d543de929/material-archive/2026-11-30/Matthew/%E5%9B%BE%E7%89%87/117_%E5%85%A8%E8%BA%AB%E7%AB%8B%E7%BB%98_0000_040c5dd0-5917-4ece-a2e6-881d186f726f.png",
+      "character_images": [
+        "https://raw.githubusercontent.com/yjr927/idore_tools/d5045edb45a86ad43e42b22687a57e4d543de929/material-archive/2026-11-30/Matthew/%E5%9B%BE%E7%89%87/117_%E5%85%A8%E8%BA%AB%E7%AB%8B%E7%BB%98_0000_040c5dd0-5917-4ece-a2e6-881d186f726f.png",
+        "https://raw.githubusercontent.com/yjr927/idore_tools/d5045edb45a86ad43e42b22687a57e4d543de929/material-archive/2026-11-30/Lumen/%E5%9B%BE%E7%89%87/002_%E5%85%A8%E8%BA%AB%E7%AB%8B%E7%BB%98_0000_36168d9b-bec1-4ea6-88c7-aac43079a9ff.png"
+      ],
+      "planner": "OpenAI",
+      "planner_provider": "openrouter",
+      "planner_model": "openai/gpt-5.4-mini",
+      "execution_host": "github_actions",
+      "subtitles": false,
+      "text_overlay": false,
+      "identity_mapping": {
+        "left_start": "Matthew",
+        "right_start": "Lumen"
+      },
+      "status": "preparing_motion",
+      "stage": "motion",
+      "message": "正在读取双人原片并分别跟踪两人的动作。",
+      "error_code": "",
+      "updated_at": "2026-12-02T16:15:16.234777Z",
+      "revision": "a41b003c1a394c40a6c1f6b8e7cd1a919645e02a2fdbcaabf82a1bda987d4192"
+    },
+    {
       "id": "agent-2026-12-02-morning",
       "generation_method": "agent_motion",
       "created_at": "2026-12-02T14:07:11.922615Z",
@@ -1190,5 +1319,5 @@
     ],
     "duo_generation_status": "waiting_motion_support"
   },
-  "updated_at": "2026-12-02T16:07:52.789207Z"
+  "updated_at": "2026-12-02T16:15:16.234816Z"
 }
