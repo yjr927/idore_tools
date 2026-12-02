@@ -1610,5 +1610,304 @@
     ],
     "duo_generation_status": "enabled"
   },
-  "updated_at": "2026-12-02T23:23:44.274596Z"
+  "updated_at": "2026-12-02T23:38:31.721527Z",
+  "source_queue": [
+    {
+      "id": "source-7712632646970494222",
+      "source_id": "tiktok-7712632646970494222",
+      "source_url": "https://www.tiktok.com/@vinniebam0/video/7712632646970494222",
+      "source_title": "ILLIT 双人舞复查：扶腰侧摆与抬膝手势",
+      "participant_count": 2,
+      "character": "Matthew + Lumen",
+      "production_method": "duo_motion",
+      "production_item_id": "duo-2026-12-02-morning",
+      "source_snapshot": {
+        "id": "tiktok-7712632646970494222",
+        "url": "https://www.tiktok.com/@vinniebam0/video/7712632646970494222",
+        "title": "ILLIT 双人舞复查：扶腰侧摆与抬膝手势",
+        "source_kind": "chatgpt_work",
+        "original_watched": true,
+        "checks": {
+          "fixed_camera": true,
+          "repetitive": true,
+          "solo": false
+        },
+        "kind": "hands",
+        "motion_summary": "本轮重新实际播放26秒原片并检查开头、中后段和结尾：画面确切2名可见人物，没有看到第三人；夜间户外、固定低机位全身构图，前后错开站位。前6秒双脚分开，双手扶腰或置背后，重复左右移重心、屈膝与偏头。后段出现手臂横过胸前配抬膝、手到嘴/下巴附近、另一手扶腰及向前/侧伸手。前右深蓝卫衣与花朵黑裤、后左棕绿外套与拼布浅裤在所核查开场至结尾保持一致，未见换妆或换装。原片带POV及舞者标签文字，后续成片不复刻文字层。主题依据为原片ILLIT/K-pop标注与实播同款舞蹈；素材用途分组保留unknown，不判断真人性别。",
+        "recreation_notes": "确切双人，全身固定构图、开场重复侧摆和清晰手臂节拍适合拆分为动作参考。编辑选角固定Matthew＋Lumen；保持2人，不由旧solo=false推断人数。同步、手靠脸、腿部遮挡需检查。成片不含字幕、屏幕文字或水印，发布文案与hashtags单独保存。尚未生成测试；本Work只交接，不另行调用生成或发送TikTok。",
+        "related_videos": [
+          {
+            "url": "https://www.tiktok.com/@iknownat/video/7707698477886737678",
+            "original_watched": true,
+            "same_pattern": true,
+            "note": "本轮重新实播；页面11-14。停车场两人前后站位，开场双手置腰/背后、分腿左右移重心并偏头；后段手从胸前靠近下巴、另一手扶腰配屈膝侧摆，与主片可辨认组合对应。衣着、场景和人数/站位不同，不是仅凭同音频。"
+          },
+          {
+            "url": "https://www.tiktok.com/@kiaramia.w/video/7709649970852367630",
+            "original_watched": true,
+            "same_pattern": true,
+            "note": "本轮重新实播；页面11-19。舞室粉色球衣领舞，背景另有至少3名参与者。确认扶腰分腿侧摆、偏头的开场，以及后段手臂向侧展开配屈膝移重心的同款组合；场景、人数与幅度不同。仅作其他创作者跟拍证据，不作为符合1/2人限制的主候选。"
+          }
+        ],
+        "material_group": "unknown",
+        "material_classification": {
+          "observed_at": "2026-12-02T16:02:58.765000+00:00",
+          "material_group": "unknown",
+          "subject_group": "group",
+          "original_watched": true,
+          "method": "watched_original",
+          "source": "ChatGPT Work 素材分类复核",
+          "note": "依据原 Work 本轮实播观察 work-tiktok-20261202T160258Z-solo-duo：本轮重新实际播放26秒原片并检查开头、中后段和结尾：画面确切2名可见人物，没有看到第三人；夜间户外、固定低机位全身构图，前后错开站位。前6秒双脚分开，双手扶腰或置背后，重复左右移重心、屈膝与偏头。后段出现手臂横过胸前配抬膝、手到嘴/下巴附近、另一手扶腰及向前/侧伸手。前右深蓝卫衣与花朵黑裤、后左棕绿外套与拼布浅裤在所核查开场至结尾保持一致，未见换妆或换装。原片带POV及舞者标签文字，后续成片不复刻文字层。主题依据为原片ILLIT/K-pop标注与实播同款舞蹈；素材用途分组保留unknown，不判断真人性别。",
+          "participant_count": 2
+        },
+        "transformation": "none",
+        "first_seen_at": "2026-12-02T03:11:14+00:00",
+        "last_seen_at": "2026-12-02T16:02:58.765000+00:00",
+        "observations": [
+          {
+            "run_id": "work-tiktok-20261202T031114Z-duo",
+            "observed_at": "2026-12-02T03:11:14+00:00",
+            "metrics": {
+              "comments": 42,
+              "likes": 15800,
+              "shares": 329,
+              "views": null
+            },
+            "metric_display": {
+              "views": "",
+              "likes": "15.8K"
+            },
+            "qualified_trend": true,
+            "original_watched": true,
+            "motion_summary": "已播放并观察关键画面：夜间户外固定低机位中明确有2名真人表演者，前后错开站位，全身入镜。开场双手置于腰部/背后、双脚分开，侧向移重心并偏头；后续有一侧前臂横于胸前配抬膝，手靠近嘴/下巴、另一手扶腰的屈膝侧步，以及向前伸手的段落。主题依据为原片#kpop、#illit文案和三位作者实播动作对照。所看关键画面衣着保持一致，未充分确认全程妆容或换装情况，故变化保留unknown。素材用途分组未确定，不根据脸或姓名判断。",
+            "checks": {
+              "fixed_camera": true,
+              "repetitive": null,
+              "solo": false
+            },
+            "recreation_notes": "固定全身构图、清晰双人站位和可拆分的手臂/抬膝节拍适合作为动作参考；双人同步、腿部交叠与手靠近脸需要额外处理。按用户规则后续双人固定Lumen＋Matthew，等待双人动作支持；不将双人改成单人。造型变化仍待完整核验；尚未生成测试，本轮不启动生成或投递。",
+            "related_videos": [
+              {
+                "url": "https://www.tiktok.com/@iknownat/video/7707698477886737678",
+                "original_watched": true,
+                "same_pattern": true,
+                "note": "已实播。页面日期11-14。两人在停车场演示：双手放腰/背后、开腿移重心并偏头的开场，与主视频一致；后段手靠近嘴/下巴、另一手在腰侧并屈膝侧摆也对应。场景、衣着与两人前后站位不同，保留动作对应作为证据，并非仅凭相同音频。"
+              },
+              {
+                "url": "https://www.tiktok.com/@kiaramia.w/video/7709649970852367630",
+                "original_watched": true,
+                "same_pattern": true,
+                "note": "已实播。页面日期11-19。舞室中前景领舞穿粉色球衣和蓝色长裤，后景另有多位参与者；双手扶腰、分腿侧向移重心和偏头的同款开场，以及后续抬膝配手臂动作，与主视频对应。场景和参与人数不同，不能把此跟拍记作纯单人；没有仅因同音频就通过。"
+              }
+            ],
+            "motion_verified": true,
+            "trend_verified": true,
+            "trend_category": "kpop",
+            "material_group": "unknown",
+            "transformation": "unknown"
+          },
+          {
+            "run_id": "work-tiktok-20261202T160258Z-solo-duo",
+            "observed_at": "2026-12-02T16:02:58.765000+00:00",
+            "metrics": {
+              "comments": 42,
+              "likes": 16200,
+              "shares": 332,
+              "views": null
+            },
+            "metric_display": {
+              "views": "",
+              "likes": "16.2K"
+            },
+            "qualified_trend": true,
+            "original_watched": true,
+            "motion_summary": "本轮重新实际播放26秒原片并检查开头、中后段和结尾：画面确切2名可见人物，没有看到第三人；夜间户外、固定低机位全身构图，前后错开站位。前6秒双脚分开，双手扶腰或置背后，重复左右移重心、屈膝与偏头。后段出现手臂横过胸前配抬膝、手到嘴/下巴附近、另一手扶腰及向前/侧伸手。前右深蓝卫衣与花朵黑裤、后左棕绿外套与拼布浅裤在所核查开场至结尾保持一致，未见换妆或换装。原片带POV及舞者标签文字，后续成片不复刻文字层。主题依据为原片ILLIT/K-pop标注与实播同款舞蹈；素材用途分组保留unknown，不判断真人性别。",
+            "checks": {
+              "fixed_camera": true,
+              "repetitive": true,
+              "solo": false
+            },
+            "recreation_notes": "确切双人，全身固定构图、开场重复侧摆和清晰手臂节拍适合拆分为动作参考。编辑选角固定Matthew＋Lumen；保持2人，不由旧solo=false推断人数。同步、手靠脸、腿部遮挡需检查。成片不含字幕、屏幕文字或水印，发布文案与hashtags单独保存。尚未生成测试；本Work只交接，不另行调用生成或发送TikTok。",
+            "related_videos": [
+              {
+                "url": "https://www.tiktok.com/@iknownat/video/7707698477886737678",
+                "original_watched": true,
+                "same_pattern": true,
+                "note": "本轮重新实播；页面11-14。停车场两人前后站位，开场双手置腰/背后、分腿左右移重心并偏头；后段手从胸前靠近下巴、另一手扶腰配屈膝侧摆，与主片可辨认组合对应。衣着、场景和人数/站位不同，不是仅凭同音频。"
+              },
+              {
+                "url": "https://www.tiktok.com/@kiaramia.w/video/7709649970852367630",
+                "original_watched": true,
+                "same_pattern": true,
+                "note": "本轮重新实播；页面11-19。舞室粉色球衣领舞，背景另有至少3名参与者。确认扶腰分腿侧摆、偏头的开场，以及后段手臂向侧展开配屈膝移重心的同款组合；场景、人数与幅度不同。仅作其他创作者跟拍证据，不作为符合1/2人限制的主候选。"
+              }
+            ],
+            "motion_verified": true,
+            "trend_verified": true,
+            "trend_category": "kpop",
+            "material_group": "unknown",
+            "transformation": "none"
+          }
+        ],
+        "metrics": {
+          "comments": 42,
+          "likes": 16200,
+          "shares": 332,
+          "views": null
+        },
+        "metric_display": {
+          "views": "",
+          "likes": "16.2K"
+        }
+      },
+      "first_collected_at": "2026-12-02T03:11:14+00:00",
+      "last_source_observed_at": "2026-12-02T16:02:58.765000+00:00",
+      "created_at": "2026-12-02T23:38:31.720990Z",
+      "updated_at": "2026-12-02T23:38:31.721305Z",
+      "status": "needs_attention",
+      "message": "原片未找到两人都能稳定跟踪的连续 6 秒；请用两人少遮挡、完整入镜的双人舞。尚未提交付费视频生成。",
+      "error_code": "duo_no_clear_window"
+    },
+    {
+      "id": "source-7708009813573209351",
+      "source_id": "tiktok-7708009813573209351",
+      "source_url": "https://www.tiktok.com/@shob777/video/7708009813573209351",
+      "source_title": "ILLIT 单人西装舞：扶腰侧摆、抬膝与脸侧手势",
+      "participant_count": 1,
+      "character": "Matthew",
+      "production_method": "agent_motion",
+      "production_item_id": "agent-source-7708009813573209351",
+      "source_snapshot": {
+        "id": "tiktok-7708009813573209351",
+        "url": "https://www.tiktok.com/@shob777/video/7708009813573209351",
+        "title": "ILLIT 单人西装舞：扶腰侧摆、抬膝与脸侧手势",
+        "source_kind": "chatgpt_work",
+        "original_watched": true,
+        "checks": {
+          "fixed_camera": true,
+          "repetitive": true,
+          "solo": true
+        },
+        "kind": "hands",
+        "motion_summary": "实际播放26秒原片并检查开场、中后段：确切1名可见表演者，背景未见其他人物，夜间楼宇前固定低机位全身构图。前6秒分腿站立、双手扶腰，左右移重心屈膝并偏头；后段抬膝配单臂上举、手靠下巴/脸侧、另一臂向侧展开，随后侧踢与向前伸手。黑外套、白衬衫、蓝领带、灰西裤和黑鞋保持一致，未见妆容/换装转场。按西装衬衫领带的男生角色造型用途分组male，可编辑选角Matthew；不是对原人物真实性别的判断。页面@ILLIT及#youreunderarrest和实播动作支持K-pop主题。页面11-14，扩展至30天窗口，不宣称本周首创或美国热榜。",
+        "recreation_notes": "固定全身、只有1人、重复扶腰侧摆便于拆解为短动作参考；建议优先前6秒，后续抬膝和近脸手势需检查肢体、手指与领带摆动。单人固定Matthew，尚未生成测试。生成成片不含字幕、文字或水印，发布文案与hashtags单独保存；本Work只采集交接，不启动额外付费生成或TikTok投递。",
+        "related_videos": [
+          {
+            "url": "https://www.tiktok.com/@iknownat/video/7707698477886737678",
+            "original_watched": true,
+            "same_pattern": true,
+            "note": "本轮重新实播；页面11-14。停车场两人前后站位，开场双手置腰/背后、分腿左右移重心并偏头；后段手从胸前靠近下巴、另一手扶腰配屈膝侧摆，与主片可辨认组合对应。衣着、场景和人数/站位不同，不是仅凭同音频。"
+          },
+          {
+            "url": "https://www.tiktok.com/@kiaramia.w/video/7709649970852367630",
+            "original_watched": true,
+            "same_pattern": true,
+            "note": "本轮重新实播；页面11-19。舞室粉色球衣领舞，背景另有至少3名参与者。确认扶腰分腿侧摆、偏头的开场，以及后段手臂向侧展开配屈膝移重心的同款组合；场景、人数与幅度不同。仅作其他创作者跟拍证据，不作为符合1/2人限制的主候选。"
+          }
+        ],
+        "material_group": "male",
+        "material_classification": {
+          "observed_at": "2026-12-02T16:02:58.765000+00:00",
+          "material_group": "male",
+          "subject_group": "solo",
+          "original_watched": true,
+          "method": "watched_original",
+          "source": "ChatGPT Work 素材分类复核",
+          "note": "依据原 Work 本轮实播观察 work-tiktok-20261202T160258Z-solo-duo：实际播放26秒原片并检查开场、中后段：确切1名可见表演者，背景未见其他人物，夜间楼宇前固定低机位全身构图。前6秒分腿站立、双手扶腰，左右移重心屈膝并偏头；后段抬膝配单臂上举、手靠下巴/脸侧、另一臂向侧展开，随后侧踢与向前伸手。黑外套、白衬衫、蓝领带、灰西裤和黑鞋保持一致，未见妆容/换装转场。按西装衬衫领带的男生角色造型用途分组male，可编辑选角Matthew；不是对原人物真实性别的判断。页面@ILLIT及#youreunderarrest和实播动作支持K-pop主题。页面11-14，扩展至30天窗口，不宣称本周首创或美国热榜。",
+          "participant_count": 1
+        },
+        "transformation": "none",
+        "first_seen_at": "2026-12-02T16:02:58.765000+00:00",
+        "last_seen_at": "2026-12-02T16:02:58.765000+00:00",
+        "observations": [
+          {
+            "run_id": "work-tiktok-20261202T160258Z-solo-duo",
+            "observed_at": "2026-12-02T16:02:58.765000+00:00",
+            "metrics": {
+              "comments": 1833,
+              "likes": 332200,
+              "shares": 32800,
+              "views": null
+            },
+            "metric_display": {
+              "views": "",
+              "likes": "332.2K"
+            },
+            "qualified_trend": true,
+            "original_watched": true,
+            "motion_summary": "实际播放26秒原片并检查开场、中后段：确切1名可见表演者，背景未见其他人物，夜间楼宇前固定低机位全身构图。前6秒分腿站立、双手扶腰，左右移重心屈膝并偏头；后段抬膝配单臂上举、手靠下巴/脸侧、另一臂向侧展开，随后侧踢与向前伸手。黑外套、白衬衫、蓝领带、灰西裤和黑鞋保持一致，未见妆容/换装转场。按西装衬衫领带的男生角色造型用途分组male，可编辑选角Matthew；不是对原人物真实性别的判断。页面@ILLIT及#youreunderarrest和实播动作支持K-pop主题。页面11-14，扩展至30天窗口，不宣称本周首创或美国热榜。",
+            "checks": {
+              "fixed_camera": true,
+              "repetitive": true,
+              "solo": true
+            },
+            "recreation_notes": "固定全身、只有1人、重复扶腰侧摆便于拆解为短动作参考；建议优先前6秒，后续抬膝和近脸手势需检查肢体、手指与领带摆动。单人固定Matthew，尚未生成测试。生成成片不含字幕、文字或水印，发布文案与hashtags单独保存；本Work只采集交接，不启动额外付费生成或TikTok投递。",
+            "related_videos": [
+              {
+                "url": "https://www.tiktok.com/@iknownat/video/7707698477886737678",
+                "original_watched": true,
+                "same_pattern": true,
+                "note": "本轮重新实播；页面11-14。停车场两人前后站位，开场双手置腰/背后、分腿左右移重心并偏头；后段手从胸前靠近下巴、另一手扶腰配屈膝侧摆，与主片可辨认组合对应。衣着、场景和人数/站位不同，不是仅凭同音频。"
+              },
+              {
+                "url": "https://www.tiktok.com/@kiaramia.w/video/7709649970852367630",
+                "original_watched": true,
+                "same_pattern": true,
+                "note": "本轮重新实播；页面11-19。舞室粉色球衣领舞，背景另有至少3名参与者。确认扶腰分腿侧摆、偏头的开场，以及后段手臂向侧展开配屈膝移重心的同款组合；场景、人数与幅度不同。仅作其他创作者跟拍证据，不作为符合1/2人限制的主候选。"
+              }
+            ],
+            "motion_verified": true,
+            "trend_verified": true,
+            "trend_category": "kpop",
+            "material_group": "male",
+            "transformation": "none"
+          }
+        ],
+        "metrics": {
+          "comments": 1833,
+          "likes": 332200,
+          "shares": 32800,
+          "views": null
+        },
+        "metric_display": {
+          "views": "",
+          "likes": "332.2K"
+        }
+      },
+      "first_collected_at": "2026-12-02T16:02:58.765000+00:00",
+      "last_source_observed_at": "2026-12-02T16:02:58.765000+00:00",
+      "created_at": "2026-12-02T23:38:31.721111Z",
+      "updated_at": "2026-12-02T23:38:31.721111Z",
+      "status": "queued",
+      "message": "原片已进入制作队列。",
+      "error_code": ""
+    },
+    {
+      "id": "source-7706633304702848276",
+      "source_id": "tiktok-7706633304702848276",
+      "source_url": "https://www.tiktok.com/@bizzyboom/video/7706633304702848276",
+      "source_title": "Bizzyboom hand-gesture dance",
+      "participant_count": 1,
+      "character": "Matthew",
+      "production_method": "agent_motion",
+      "production_item_id": "remake-matthew-bizzyboom-20261201",
+      "source_snapshot": {
+        "id": "tiktok-7706633304702848276",
+        "url": "https://www.tiktok.com/@bizzyboom/video/7706633304702848276",
+        "title": "Bizzyboom hand-gesture dance",
+        "participant_count": 1
+      },
+      "first_collected_at": "2026-12-02T23:38:31.721171Z",
+      "last_source_observed_at": "2026-11-13T14:10:41+00:00",
+      "created_at": "2026-12-02T23:38:31.721171Z",
+      "updated_at": "2026-12-02T23:38:31.721522Z",
+      "status": "pending_review",
+      "message": "这条原片的成片已保存，不会重复生成。",
+      "error_code": "",
+      "video_path": "generated/video-514808d799ec3299668b8579.mp4",
+      "poster_path": "generated/video-514808d799ec3299668b8579.jpg",
+      "sha256": "514808d799ec3299668b857914ef55af0e70033b8875b7b028294706faf08ab0",
+      "generated_at": "2026-12-02T03:21:22.927797Z"
+    }
+  ]
 }
