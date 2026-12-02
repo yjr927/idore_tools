@@ -7,7 +7,7 @@ from urllib.parse import unquote, urlsplit
 SITE = Path(__file__).resolve().parents[1] / 'site'
 DEFAULT = {'schema_version': 1, 'default_character_group': 'Matthew',
            'allowed_character_groups': ['Matthew'], 'applies_to': 'new_video_generations',
-           'duo_character_groups': ['Lumen', 'Matthew'], 'duo_generation_status': 'waiting_motion_support',
+           'duo_character_groups': ['Matthew', 'Lumen'], 'duo_generation_status': 'waiting_motion_support',
            'allow_existing_remote_recovery': True}
 
 
@@ -27,7 +27,7 @@ def load_generation_policy(site=None):
                 or policy.get('default_character_group') not in names
                 or not isinstance(duo, list) or len(duo) != 2 or len(set(duo)) != 2
                 or any(not isinstance(n, str) or not re.fullmatch(r'[A-Za-z][A-Za-z0-9 _-]{0,79}', n) for n in duo)
-                or policy.get('duo_generation_status') != 'waiting_motion_support'
+                or policy.get('duo_generation_status') not in ('waiting_motion_support', 'enabled')
                 or type(policy.get('allow_existing_remote_recovery')) is not bool):
             raise ValueError()
         return policy
@@ -46,6 +46,38 @@ def character_identity(character):
 def character_allowed(character, policy=None):
     policy = load_generation_policy() if policy is None else policy
     return character_identity(character).casefold() in {n.casefold() for n in policy['allowed_character_groups']}
+
+
+def require_duo_characters(cast, site=None):
+    """Authorize the two distinct, original identity images in motion-track order."""
+    from scripts.pipeline_state import PipelineError
+    from scripts.run_agent_motion import source_file
+    policy = load_generation_policy(site)
+    site = Path(site) if site is not None else SITE
+    if (policy['duo_generation_status'] != 'enabled' or policy['duo_character_groups'] != ['Matthew', 'Lumen']
+            or not isinstance(cast, (list, tuple)) or len(cast) != 2
+            or [character_identity(c) for c in cast] != ['Matthew', 'Lumen']
+            or len({c.get('id') for c in cast}) != 2 or len({c.get('sha256') for c in cast}) != 2
+            or any(c.get('enabled') is not True or c.get('auto_match_eligible') is not True
+                   or c.get('canonical_for_role') is not True or c.get('auto_match_blockers')
+                   or c.get('cast_type') != 'solo' or c.get('asset_kind') not in ('portrait', 'single_character')
+                   or not source_file(site, c) for c in cast)):
+        raise PipelineError('duo_material_required', '双人生成需要 Matthew 和 Lumen 两张已启用并核验的独立角色原图。')
+    return policy
+
+
+def duo_cast(catalog, site=None):
+    from scripts.pipeline_state import PipelineError
+    result = []
+    for name in ('Matthew', 'Lumen'):
+        matches = [c for c in catalog if isinstance(c, dict) and character_identity(c) == name
+                   and c.get('enabled') is True and c.get('canonical_for_role') is True
+                   and c.get('auto_match_eligible') is True and not c.get('auto_match_blockers')]
+        if len(matches) != 1:
+            raise PipelineError('duo_material_required', '请为 Matthew 和 Lumen 各保留一张已启用的主角色原图。')
+        result.append(matches[0])
+    require_duo_characters(result, site)
+    return result
 
 
 def require_generation_character(character, item=None, site=None):

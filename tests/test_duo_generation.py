@@ -1,0 +1,263 @@
+import copy
+import hashlib
+import json
+import math
+import os
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from scripts import duo_generation as duo
+from scripts.extract_duo_motion_pose import DuoTracker, finalize_duo_motion
+from scripts.generation_policy import DEFAULT
+from scripts.pipeline_state import PipelineError, approve, approved_content
+
+MP4 = b'\x00\x00\x00\x18ftypisom' + b'0' * 100
+PLAN = {'caption': 'Matthew and Lumen have the timing down.', 'hook': 'Two different moves, one beat.',
+        'hashtags': ['#Matthew', '#Lumen', '#VirtualIdol', '#DuoDance']}
+
+
+def tracked_motion():
+    tracker, raw = DuoTracker(), [[], []]
+    for i in range(144):
+        bodies = []
+        for role, x in enumerate((.28, .72)):
+            joints = {'head_center': [x, .2, 0, .95]}
+            for side, sign in [('left', -1), ('right', 1)]:
+                for name, y in [('shoulder', .3), ('elbow', .42), ('wrist', .54),
+                                ('hip', .58), ('knee', .74), ('ankle', .9)]:
+                    wave = .03 * math.sin(i / 10 + role * 1.7) if name == 'wrist' else 0
+                    joints[side + '_' + name] = [x + sign * .04, y + sign * wave, .02, .95]
+            bodies.append(joints)
+        for track, body in zip(raw, tracker.step(bodies, i)):
+            track.append({'body': body, 'hands': {'left': None, 'right': None}})
+    return finalize_duo_motion(raw, tracker, source_fps=30)
+
+
+class DuoGenerationTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.site = self.root / 'site'
+        (self.site / 'data').mkdir(parents=True)
+        (self.site / 'characters').mkdir()
+        (self.site / 'generated').mkdir()
+        policy = dict(DEFAULT, duo_generation_status='enabled', duo_character_groups=['Matthew', 'Lumen'])
+        (self.site / 'data/generation-policy.json').write_text(json.dumps(policy))
+        (self.site / 'data/creations.json').write_text('{"schema_version":1,"items":[]}')
+        self.cast, fixed = [], []
+        for name, ident, _ in duo.CAST:
+            photo = self.site / 'characters' / (name + '.png')
+            photo.write_bytes(b'\x89PNG\r\n\x1a\n' + name.encode() * 8)
+            sha = hashlib.sha256(photo.read_bytes()).hexdigest()
+            self.cast.append({'id': ident, 'name': name, 'character_group': name, 'cast_type': 'solo',
+                'material_group': 'male', 'enabled': True, 'auto_match_eligible': True,
+                'canonical_for_role': True, 'auto_match_blockers': [], 'asset_kind': 'single_character',
+                'sha256': sha, 'image_url': 'https://raw.githubusercontent.com/yjr927/idore_tools/'
+                    + 'a'*40 + '/site/characters/' + name + '.png'})
+            fixed.append((name, ident, sha))
+        self.addCleanup(patch.stopall)
+        patch.object(duo, 'CAST', fixed).start()
+        patch.object(duo, 'probe', return_value=(6., '576p', '9:16')).start()
+        self.source = {'id': 'tiktok-7712632646970494222',
+            'url': 'https://www.tiktok.com/@original/video/7712632646970494222',
+            'title': 'Two dancers', 'participant_count': 2, 'original_watched': True,
+            'kind': 'hands', 'checks': {'solo': False, 'fixed_camera': True, 'repetitive': None},
+            'motion_summary': 'Two visible dancers with independent gestures in a fixed wide view.',
+            'recreation_notes': 'Two separated bodies and clear visible arm actions.', 'source_kind': 'chatgpt_work',
+            'material_group': 'unknown', 'transformation': 'unknown',
+            'related_videos': [{'url': f'https://www.tiktok.com/@peer{i}/video/771263264697049422{i}',
+                'original_watched': True, 'same_pattern': True, 'note': 'Same visible choreography.'} for i in (3, 4)]}
+        self.document, self.saved = {'items': []}, []
+        self.calls = {'clay': 0, 'plan': 0, 'submit': 0, 'recover': 0}
+
+    def save(self, document):
+        self.saved.append(copy.deepcopy(document))
+        return 'b' * 40
+
+    def prepare(self, source, scratch):
+        self.calls['clay'] += 1
+        path = scratch / 'clay.mp4'
+        path.write_bytes(MP4)
+        return path, tracked_motion()
+
+    def plan(self, cast, photos, clay, row):
+        self.calls['plan'] += 1
+        self.assertEqual(len(photos), 2)
+        self.assertTrue(self.saved[-1]['items'][0]['plan_reserved_at'])
+        self.assertIn('/' + 'b'*40 + '/site/generated/clay-duo-', row['clay_reference_url'])
+        self.assertEqual(row['clay_quality']['validated_schema_version'], 2)
+        return copy.deepcopy(PLAN)
+
+    def render(self, document, row, cast, scratch, save):
+        self.calls['recover' if row.get('remote_id') else 'submit'] += 1
+        row.update(remote_id='saved-duo-task', submission_reserved=True)
+        save(document)
+        movie = scratch / 'motion.mp4'
+        movie.write_bytes(MP4 + b'generated')
+        return movie
+
+    def edit(self, movie, shots, target):
+        self.assertEqual(shots, [{'framing': 'wide', 'overlay': ''}] * 3)
+        target.write_bytes(movie.read_bytes())
+
+    def archive(self, site, videos, run, repository):
+        raw, model = videos[0]
+        sha = hashlib.sha256(raw).hexdigest()
+        path = 'generated/video-' + sha[:24] + '.mp4'
+        (site / path).write_bytes(raw)
+        (site / 'data/creations.json').write_text(json.dumps({'schema_version': 1, 'items': [
+            {'id': 'video-' + sha[:24], 'sha256': sha, 'video_path': path, 'poster_path': path[:-4] + '.jpg',
+             'kind': 'character', 'model': model}]}))
+
+    def produce(self, **kwargs):
+        options = {'planner': self.plan, 'motion_preparer': self.prepare, 'video_renderer': self.render,
+                   'editor': self.edit, 'archiver': self.archive}
+        options.update(kwargs)
+        return duo.produce_duo(self.document, self.source, self.cast, self.site, '123', self.save,
+                               '2026-12-02-morning', **options)
+
+    def test_independent_tracks_publish_before_pay_and_final_is_reviewable(self):
+        row = self.produce()
+        self.assertEqual(row['id'], 'duo-2026-12-02-morning')
+        self.assertEqual(row['status'], 'pending_review')
+        self.assertEqual(row['source_roles'], ['Matthew', 'Lumen'])
+        self.assertEqual(row['identity_mapping'], {'left_start': 'Matthew', 'right_start': 'Lumen'})
+        self.assertEqual(row['source_transformation'], 'unknown')
+        self.assertEqual((row['cast_type'], row['participant_count']), ('group', 2))
+        self.assertTrue(row['trend_verified'])
+        self.assertFalse(row['subtitles'])
+        self.assertNotIn('delivery', row)
+        self.assertEqual(self.calls, {'clay': 1, 'plan': 1, 'submit': 1, 'recover': 0})
+        film = json.loads((self.site / 'data/creations.json').read_text())['items'][0]
+        self.assertEqual(film['generation_method'], 'duo_motion')
+        self.assertEqual(film['hashtags'], PLAN['hashtags'])
+        approve(row, row['revision'], row['caption'], ' '.join(PLAN['hashtags']), 'owner')
+        self.produce()
+        self.assertTrue(approved_content(row))
+        self.assertEqual(self.calls['submit'], 1)
+
+    def test_duplicate_single_track_is_rejected_before_planner_or_video(self):
+        def duplicated(source, scratch):
+            path, data = self.prepare(source, scratch)
+            data['tracks'][1]['frames'] = copy.deepcopy(data['tracks'][0]['frames'])
+            return path, data
+        with self.assertRaises(ValueError):
+            self.produce(motion_preparer=duplicated)
+        self.assertEqual(self.calls['plan'], 0)
+        self.assertEqual(self.calls['submit'], 0)
+        self.assertNotIn('clay_reference_url', self.document['items'][0])
+
+    def test_missing_two_person_evidence_or_wrong_cast_stops_before_extraction(self):
+        good = copy.deepcopy(self.source)
+        for change in [{'participant_count': 3}, {'participant_count': None}, {'related_videos': []},
+                       {'original_watched': False}, {'kind': 'pov'}]:
+            self.source = dict(good, **change)
+            self.document = {'items': []}
+            with self.subTest(change=change), self.assertRaises(PipelineError):
+                self.produce()
+        self.source = good
+        self.cast.reverse()
+        self.document = {'items': []}
+        with self.assertRaises(PipelineError):
+            self.produce()
+        self.assertEqual(self.calls, {'clay': 0, 'plan': 0, 'submit': 0, 'recover': 0})
+
+    def test_unpublished_clay_or_bad_photo_never_reaches_paid_boundary(self):
+        self.save = lambda document: ''
+        with self.assertRaises(PipelineError) as caught:
+            self.produce()
+        self.assertEqual(caught.exception.code, 'clay_not_published')
+        self.assertEqual(self.calls['plan'], 0)
+        self.document = {'items': []}
+        (self.site / 'characters/Matthew.png').write_bytes(b'tampered')
+        with self.assertRaises(PipelineError):
+            self.produce()
+        self.assertEqual(self.calls['submit'], 0)
+
+    def test_lost_planner_reply_is_not_repeated(self):
+        def lost(*args):
+            self.calls['plan'] += 1
+            raise TimeoutError('Lost reply')
+        with self.assertRaises(TimeoutError):
+            self.produce(planner=lost)
+        with self.assertRaises(PipelineError) as caught:
+            self.produce()
+        self.assertEqual(caught.exception.code, 'submission_uncertain')
+        self.assertEqual(self.calls, {'clay': 1, 'plan': 1, 'submit': 0, 'recover': 0})
+
+    def test_edit_failure_recovers_same_remote_plan_and_clay_with_stale_source_evidence(self):
+        def fail(*args):
+            raise RuntimeError('Edit unavailable')
+        with self.assertRaises(RuntimeError):
+            self.produce(editor=fail)
+        self.source['related_videos'] = []  # Existing remote recovery is not a new trend choice.
+        result = self.produce()
+        self.assertEqual(result['status'], 'pending_review')
+        self.assertEqual(result['peer_count'], 2)
+        self.assertEqual(self.calls, {'clay': 1, 'plan': 1, 'submit': 1, 'recover': 1})
+
+    def test_saved_clay_hash_mismatch_and_changed_reference_block_remote_recovery(self):
+        def fail(*args):
+            raise RuntimeError('Edit unavailable')
+        with self.assertRaises(RuntimeError):
+            self.produce(editor=fail)
+        row = self.document['items'][0]
+        path = self.site / row['clay_path']
+        path.write_bytes(MP4 + b'changed')
+        with self.assertRaises(PipelineError) as caught:
+            self.produce()
+        self.assertEqual(caught.exception.code, 'media_integrity_failed')
+        self.assertEqual(self.calls['recover'], 0)
+
+    def test_video_submission_is_once_and_binds_two_images_then_clay(self):
+        row = {'id': 'duo-test', 'model': 'bytedance/seedance-2.5',
+               'clay_reference_url': 'https://example.com/verified-clay.mp4'}
+        document = {'items': [row]}
+        requests = []
+        class Transport:
+            paid_posts = 0
+        class Service:
+            def __init__(self, directory, **kwargs): self.directory = directory
+            def submit(inner, body):
+                self.assertTrue(self.saved[-1]['items'][0]['submission_reserved'])
+                requests.append(body)
+                return {'id': 'local', 'remote_id': 'remote-existing', 'status': 'completed'}
+            def recover(inner, remote, model):
+                requests.append(('recover', remote, model))
+                return {'id': 'local', 'status': 'completed'}
+            def download(inner, ident):
+                (inner.directory / 'generated').mkdir(parents=True, exist_ok=True)
+                (inner.directory / 'generated' / (ident + '.mp4')).write_bytes(MP4)
+        for _ in range(2):
+            duo.render_video(document, row, self.cast, self.root, self.save,
+                             service_factory=Service, transport_factory=Transport)
+        body = requests[0]
+        self.assertEqual([r['type'] for r in body['references']], ['image_url', 'image_url', 'video_url'])
+        self.assertEqual(body['references'][0]['url'], self.cast[0]['image_url'])
+        self.assertIn('left_start', body['prompt'])
+        self.assertIn('right_start', body['prompt'])
+        self.assertEqual((body['duration'], body['resolution'], body['aspect_ratio'], body['generate_audio']),
+                         (6, '720p', '9:16', False))
+        self.assertEqual(requests[1], ('recover', 'remote-existing', 'bytedance/seedance-2.5'))
+
+    def test_ambiguous_video_reply_blocks_second_service_creation(self):
+        row = {'id': 'duo-test', 'model': 'bytedance/seedance-2.5', 'clay_reference_url': 'https://example.com/clay.mp4'}
+        created = []
+        class Transport:
+            paid_posts = 1
+        class LostService:
+            def __init__(self, *args, **kwargs): created.append(True)
+            def submit(self, body): raise TimeoutError('Lost response')
+        for _ in range(2):
+            with self.assertRaises(PipelineError) as caught:
+                duo.render_video({'items': [row]}, row, self.cast, self.root, self.save,
+                                 service_factory=LostService, transport_factory=Transport)
+            self.assertEqual(caught.exception.code, 'submission_uncertain')
+        self.assertEqual(created, [True])
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -9,6 +9,50 @@ def observation(**changes):
 
 
 class CollectionScopeTests(unittest.TestCase):
+    def test_newer_classification_supplies_count_without_rewriting_original_checks(self):
+        row = observation(checks={'solo': False}, last_seen_at='2026-12-01T15:00:00Z')
+        review = {'observed_at': '2026-12-02T10:00:00-05:00', 'original_watched': True,
+                  'subject_group': 'group', 'participant_count': 2, 'material_group': 'unknown'}
+        row['material_classification'] = review
+        self.assertEqual(participant_count(row), 2)
+        self.assertTrue(collection_eligible(row))
+        self.assertNotIn('participant_count', row)
+        self.assertFalse(row['checks']['solo'])
+        for count in (3, None):
+            review['participant_count'] = count
+            self.assertEqual(participant_count(row), count)
+            self.assertFalse(collection_eligible(row))
+        review.update(participant_count=1, subject_group='solo', material_group='male')
+        self.assertEqual(participant_count(row), 1)
+        self.assertTrue(collection_eligible(row))
+        self.assertFalse(row['checks']['solo'])
+
+    def test_count_precedence_uses_complete_newest_observation_not_stale_fields(self):
+        review = {'observed_at': '2026-12-02T15:00:00Z', 'original_watched': True,
+                  'subject_group': 'group', 'participant_count': 2, 'material_group': 'unknown'}
+        row = observation(checks={'solo': False}, participant_count=3,
+                          last_seen_at='2026-12-03T15:00:00Z', material_classification=review)
+        self.assertEqual(participant_count(row), 3)
+        row['observations'] = [dict(observation(checks={'solo': False}), observed_at='2026-12-03T15:00:00Z')]
+        self.assertIsNone(participant_count(row))
+        row['observations'][0]['observed_at'] = '2026-12-01T15:00:00Z'
+        self.assertEqual(participant_count(row), 2)
+        review.update(subject_group='solo', participant_count=2)
+        self.assertIsNone(participant_count(row))
+        review.update(subject_group='group', participant_count=True)
+        self.assertIsNone(participant_count(row))
+        review.update(participant_count=2, original_watched=False)
+        self.assertIsNone(participant_count(row))
+
+    def test_current_role_classification_controls_solo_scope_without_changing_source(self):
+        row = observation(last_seen_at='2026-12-01T15:00:00Z', material_classification={
+            'observed_at': '2026-12-02T15:00:00Z', 'original_watched': True,
+            'subject_group': 'solo', 'participant_count': 1, 'material_group': 'female'})
+        self.assertFalse(collection_eligible(row))
+        self.assertEqual(row['material_group'], 'male')
+        row['last_seen_at'] = '2026-12-03T15:00:00Z'
+        self.assertTrue(collection_eligible(row))
+
     def test_legacy_solo_is_explicit_one_but_legacy_group_is_not_explicit_two(self):
         self.assertEqual(participant_count(observation()), 1)
         group = observation(checks={'solo': False})

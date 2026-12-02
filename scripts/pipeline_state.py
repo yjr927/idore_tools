@@ -39,12 +39,19 @@ def classified(video):
 
 def match_character(video, characters):
     from scripts.generation_policy import character_allowed, load_generation_policy
+    from scripts.trend_quality import participant_count
     group, cast = classified(video)
+    if participant_count(video) == 2 and video.get('kind') == 'hands':
+        policy = load_generation_policy()
+        duo = ' + '.join(policy['duo_character_groups'])
+        message = ('已固定配对 ' + duo + '，由双人动作流程准备两条白模轨迹。'
+                   if policy['duo_generation_status'] == 'enabled' else '双人素材固定为 ' + duo + '；等待双人动作支持。')
+        return None, 'waiting_material', message
     if group not in ('male', 'female', 'mixed') or cast not in ('solo', 'group'):
         return None, 'waiting_classification', '等待确认男生／女生素材分组和人数。'
     if cast == 'group':
         duo = ' + '.join(load_generation_policy()['duo_character_groups'])
-        return None, 'waiting_material', '双人素材固定为 ' + duo + '；等待双人动作提取与生成支持，暂不提交。'
+        return None, 'waiting_classification', '请先核实画面是否恰好两人，双人舞固定为 ' + duo + '。'
     matches = [c for c in characters if c.get('enabled') is True and character_allowed(c)
         and c.get('material_group') == group and c.get('cast_type') == cast]
     if not matches:

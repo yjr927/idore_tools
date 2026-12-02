@@ -1,9 +1,14 @@
 {
   "schema_version": 1,
   "default_character_group": "Matthew",
-  "allowed_character_groups": ["Matthew"],
-  "duo_character_groups": ["Lumen", "Matthew"],
-  "duo_generation_status": "waiting_motion_support",
+  "allowed_character_groups": [
+    "Matthew"
+  ],
+  "duo_character_groups": [
+    "Matthew",
+    "Lumen"
+  ],
+  "duo_generation_status": "enabled",
   "applies_to": "new_video_generations",
   "allow_existing_remote_recovery": true
 }

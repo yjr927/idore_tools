@@ -51,3 +51,25 @@ test('new watched counts supersede old classifications without changing historic
   assert.equal(currentCollectionScope({...current, material_classification:{subject_group:'group', original_watched:true,
     observed_at:'2026-12-03T14:00:00Z'}}), false);
 });
+
+test('classification-only count reviews label pairs without rewriting capture evidence', () => {
+  const current = {...solo, checks:{solo:false}, last_seen_at:'2026-12-01T15:00:00Z',
+    material_classification:{subject_group:'group', participant_count:2, material_group:'unknown',
+      original_watched:true, observed_at:'2026-12-02T10:00:00-05:00'}};
+  const before = JSON.stringify(current);
+  assert.equal(castOf(current), 'duo');
+  assert.equal(currentCollectionScope(current), true);
+  assert.equal(JSON.stringify(current), before);
+  for (const participant_count of [3, null, undefined]) {
+    const changed = {...current, material_classification:{...current.material_classification, participant_count}};
+    assert.equal(castOf(changed), 'group');
+    assert.equal(currentCollectionScope(changed), false);
+  }
+  assert.equal(currentCollectionScope({...current, material_classification:{...current.material_classification,
+    subject_group:'solo', participant_count:2}}), false);
+  assert.equal(currentCollectionScope({...current, material_classification:{...current.material_classification,
+    original_watched:false}}), false);
+  const newerCapture = {...current, last_seen_at:'2026-12-03T15:00:00Z', participant_count:3};
+  assert.equal(castOf(newerCapture), 'group');
+  assert.equal(currentCollectionScope(newerCapture), false);
+});

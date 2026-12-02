@@ -31,16 +31,55 @@ class GenerationPolicyTests(unittest.TestCase):
 
     def test_default_stays_matthew_and_duo_is_separate_without_motion_submission(self):
         self.assertEqual(policy.load_generation_policy(self.site)['default_character_group'], 'Matthew')
-        self.assertEqual(policy.load_generation_policy(self.site)['duo_character_groups'], ['Lumen','Matthew'])
+        self.assertEqual(policy.load_generation_policy(self.site)['duo_character_groups'], ['Matthew','Lumen'])
         self.assertTrue(policy.character_allowed(self.photo))
         self.assertFalse(policy.character_allowed(dict(self.photo, character_group='Lumen')))
         self.assertFalse(policy.character_allowed(dict(self.photo, character_group='Kai')))
         self.assertEqual(policy.character_identity(self.photo), 'Matthew')
-        video = {'material_group':'male','checks':{'solo':False},'original_watched':True,'source_kind':'chatgpt_work'}
-        character, state, message = match_character(video, [self.photo])
+        video = {'material_group':'male','checks':{'solo':False},'participant_count':2,
+                 'kind':'hands','original_watched':True,'source_kind':'chatgpt_work'}
+        with patch.object(policy, 'SITE', self.site):
+            character, state, message = match_character(video, [self.photo])
         self.assertIsNone(character)
         self.assertEqual(state,'waiting_material')
-        self.assertIn('Lumen + Matthew',message)
+        self.assertIn('Matthew + Lumen',message)
+
+    def enabled_duo(self):
+        selected = dict(self.photo, canonical_for_role=True)
+        lumen_path = self.root / 'material-archive/2026-11-30/Lumen/图片/全身立绘.png'
+        lumen_path.parent.mkdir(parents=True)
+        lumen_raw = b'distinct-lumen-original'
+        lumen_path.write_bytes(lumen_raw)
+        lumen = dict(selected, id='lumen-full', character_group='Lumen', role_id='lumen',
+            image_url=selected['image_url'].replace('/Matthew/', '/Lumen/'),
+            sha256=hashlib.sha256(lumen_raw).hexdigest())
+        (self.site / 'data/generation-policy.json').write_text(json.dumps(dict(policy.DEFAULT, duo_generation_status='enabled')))
+        return [selected, lumen]
+
+    def test_enabled_duo_cast_is_fixed_order_and_does_not_admit_lumen_to_solo(self):
+        cast = self.enabled_duo()
+        self.assertEqual(policy.duo_cast(list(reversed(cast)), self.site), cast)
+        self.assertEqual(policy.require_duo_characters(cast, self.site)['duo_generation_status'], 'enabled')
+        self.assertFalse(policy.character_allowed(cast[1], policy.load_generation_policy(self.site)))
+        self.assertEqual([p['character_group'] for p in motion.approved_photos(cast, self.site)], ['Matthew'])
+
+    def test_duo_rejects_reversed_duplicate_disabled_or_unverified_images(self):
+        cast = self.enabled_duo()
+        invalid = [list(reversed(cast)), [cast[0], cast[0]],
+            [cast[0], dict(cast[1], id=cast[0]['id'])],
+            [cast[0], dict(cast[1], sha256=cast[0]['sha256'])]]
+        for change in ({'enabled':False}, {'canonical_for_role':False}, {'auto_match_eligible':False},
+                       {'auto_match_blockers':['unreviewed']}, {'cast_type':'group'},
+                       {'asset_kind':'audio'}, {'image_url':'https://other.example/lumen.png'}):
+            invalid.append([cast[0], dict(cast[1], **change)])
+        for pair in invalid:
+            with self.subTest(pair=pair), self.assertRaises(PipelineError) as blocked:
+                policy.require_duo_characters(pair, self.site)
+            self.assertEqual(blocked.exception.code, 'duo_material_required')
+        with self.assertRaises(PipelineError):
+            policy.duo_cast(cast + [dict(cast[1], id='lumen-alternate')], self.site)
+        with self.assertRaises(PipelineError):
+            policy.duo_cast([cast[0], dict(cast[1], enabled=False)], self.site)
 
     def test_invalid_saved_policy_fails_closed(self):
         (self.site / 'data/generation-policy.json').write_text('{"schema_version":1}')

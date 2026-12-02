@@ -5,6 +5,8 @@ from pathlib import Path
 import tempfile
 import unittest
 
+from scripts.trend_quality import participant_count, eligible_trend
+
 
 spec = importlib.util.spec_from_file_location("material_classifications",
     Path(__file__).resolve().parents[1] / "scripts" / "import_material_classifications.py")
@@ -32,6 +34,66 @@ def state():
 
 
 class MaterialClassificationTests(unittest.TestCase):
+    def test_exact_counts_are_annotations_not_capture_or_daily_slot_rewrites(self):
+        for count, subject in ((1, 'solo'), (2, 'group'), (3, 'group'), (None, 'unknown')):
+            previous = state()
+            before = copy.deepcopy(previous)
+            raw = payload()
+            raw['items'][0].update(subject_group=subject, participant_count=count,
+                                   note='已实看并按本次可见参与人数复核。')
+            result = classifications.merge_classifications(previous, raw)
+            video = result['videos'][0]
+            with self.subTest(count=count):
+                self.assertEqual(video['material_classification']['participant_count'], count)
+                self.assertEqual(video['material_classification_history'][0]['participant_count'], count)
+                self.assertEqual(participant_count(video), count)
+                # A classification alone cannot invent missing motion/peer evidence.
+                self.assertFalse(eligible_trend(video))
+                for key, value in previous['videos'][0].items():
+                    self.assertEqual(video[key], value)
+                for key in ('runs', 'work_daily_selections', 'work_imports', 'last_attempt_at'):
+                    self.assertEqual(result[key], previous[key])
+                self.assertEqual(previous, before)
+                self.assertEqual(classifications.merge_classifications(result, raw), result)
+
+    def test_counts_reject_invalid_unwatched_and_inconsistent_values(self):
+        for count, subject, watched in (
+            (True, 'solo', True), (False, 'group', True), (0, 'group', True),
+            (-1, 'group', True), (21, 'group', True), (2.0, 'group', True),
+            ('2', 'group', True), ([], 'group', True), ({}, 'group', True),
+            (1, 'group', True), (2, 'solo', True), (2, 'unknown', True),
+            (2, 'unknown', False),
+        ):
+            raw = payload()
+            raw['items'][0].update(participant_count=count, subject_group=subject,
+                                   original_watched=watched, material_group='unknown')
+            with self.subTest(count=count, subject=subject, watched=watched), self.assertRaises(classifications.ClassificationError):
+                classifications.merge_classifications(state(), raw)
+
+    def test_legacy_replay_and_new_unknown_review_never_inherit_old_exact_counts(self):
+        old = payload()
+        first = classifications.merge_classifications(state(), old)
+        self.assertNotIn('participant_count', first['videos'][0]['material_classification'])
+        self.assertEqual(classifications.merge_classifications(first, old), first)
+        exact = copy.deepcopy(old)
+        exact['observed_at'] = '2026-11-16T15:00:00+00:00'
+        exact['items'][0].update(subject_group='group', participant_count=2)
+        second = classifications.merge_classifications(first, exact)
+        self.assertEqual(participant_count(second['videos'][0]), 2)
+        # Adding a count to an old timestamp is a different observation, not a replay.
+        conflict = copy.deepcopy(old)
+        conflict['items'][0]['participant_count'] = 1
+        with self.assertRaises(classifications.ClassificationError):
+            classifications.merge_classifications(second, conflict)
+        unknown = copy.deepcopy(old)
+        unknown['observed_at'] = '2026-11-17T15:00:00+00:00'
+        unknown['items'][0]['subject_group'] = 'group'
+        third = classifications.merge_classifications(second, unknown)
+        self.assertNotIn('participant_count', third['videos'][0]['material_classification'])
+        self.assertIsNone(participant_count(third['videos'][0]))
+        self.assertEqual(third['videos'][0]['material_classification_history'][1]['participant_count'], 2)
+        self.assertEqual(classifications.merge_classifications(third, exact), third)
+
     def test_annotation_preserves_capture_evidence_history_and_daily_slots(self):
         previous = state()
         before = copy.deepcopy(previous)

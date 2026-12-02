@@ -24,7 +24,7 @@ METHOD = 'agent_motion'
 MAX_MEDIA = 16 * 1024 * 1024
 NEW_YORK = ZoneInfo('America/New_York')
 DAILY_SLOTS = ((9, 'morning'), (14, 'afternoon'), (18, 'evening'))
-DAILY_METHODS = {METHOD, 'original_character_edit', NAMED_METHOD}
+DAILY_METHODS = {METHOD, 'original_character_edit', NAMED_METHOD, 'duo_motion'}
 ACTIVE_STAGES = {'agent_planning', 'plan_ready', 'preparing_motion', 'rendering_clay', 'generating_styles',
                  'generating_video', 'rendering_sequence'}
 
@@ -53,7 +53,8 @@ def next_slot(at, films, rows, attempted=()):
         digest = film.get('sha256')
         if (local_day == SCHEDULE_DATE or film.get('generation_method') == NAMED_METHOD) and not matches_named_film(film):
             continue
-        if (film.get('kind') != 'character' or film.get('generation_method') not in DAILY_METHODS
+        if (film.get('hidden') is True or film.get('superseded_by')
+                or film.get('kind') != 'character' or film.get('generation_method') not in DAILY_METHODS
                 or not isinstance(digest, str) or not re.fullmatch(r'[a-f0-9]{64}', digest)
                 or film.get('video_path') != 'generated/video-' + digest[:24] + '.mp4'):
             continue
@@ -69,13 +70,18 @@ def next_slot(at, films, rows, attempted=()):
         return None
     for row in rows:
         slot = row.get('sequence_slot')
+        if row.get('generation_method') == 'duo_motion' and slot:
+            if row.get('status') in ACTIVE_STAGES or row.get('status') == 'needs_attention':
+                occupied.add(slot)
+            continue
         if row.get('generation_method') not in (METHOD, NAMED_METHOD) or not slot:
             continue
         if local_day == SCHEDULE_DATE and slot not in NAMED:
             continue
         if slot in NAMED and local_day != SCHEDULE_DATE and not row.get('remote_id'):
             continue
-        if row.get('status') == 'needs_attention':
+        if (row.get('status') == 'needs_attention' and not
+                (row.get('error_code') == 'no_fit' and not row.get('remote_id') and not row.get('submission_reserved'))):
             occupied.add(slot)
         if row.get('status') in ACTIVE_STAGES and slot not in occupied:
             return slot
@@ -248,8 +254,10 @@ def produce(document, catalog, discovery, site, run_id, slot, save, planner=None
                      'cast_type': row.get('cast_type')}
         source = None
     else:
-        consumed = {f.get('trend_id') for f in gallery['items'] if f.get('generation_method') == METHOD}
-        consumed.update(r['trend_id'] for r in rows if r is not row and r.get('trend_id') and r.get('plan_reserved_at'))
+        consumed = {f.get('source_id') or f.get('trend_id') for f in gallery['items'] if not f.get('hidden')}
+        consumed.update(r.get('source_id') or r.get('trend_id') for r in rows if r is not row
+                        and (r.get('plan_reserved_at') or r.get('submission_reserved')
+                             or r.get('remote_id') or r.get('video_path')))
         photos = approved_photos(catalog, site)
         if named:
             observed = next((s for s in discovery.get('videos', []) if s.get('id') == named['source_id']), None)
@@ -330,7 +338,7 @@ def produce(document, catalog, discovery, site, run_id, slot, save, planner=None
                 raw = (motion_renderer or render_agent_motion)(document, row, source, character, directory)
             if raw is None:
                 return False
-            update(document, row, save, 'rendering_sequence', 'edit', '动作复刻已完成，正在按 OpenAI 分镜剪辑并加字幕。')
+            update(document, row, save, 'rendering_sequence', 'edit', '动作复刻已完成，正在完成无字幕剪辑。')
             movie = directory / 'final-cut.mp4'
             finish_cut(raw, row['shots'], movie)
             content = movie.read_bytes()
@@ -399,7 +407,13 @@ def main():
         from scripts.trend_quality import eligible_trend
         gallery = read(SITE / 'data' / 'creations.json', {'items': []})
         slot = next_slot(datetime.now(NEW_YORK), gallery['items'], document.get('items', []))
-        needs_motion = bool(slot and (slot in NAMED or any(eligible_trend(s) for s in discovery.get('videos', []))))
+        from scripts.run_duo_motion import has_duo_inputs
+        consumed = {f.get('trend_id') or f.get('source_id') for f in gallery['items'] if not f.get('hidden')}
+        _, solo_ready = capture_inputs(discovery, approved_photos(catalog, SITE), consumed)
+        duo_ready = has_duo_inputs(document, catalog, discovery, SITE, gallery['items'], datetime.now(NEW_YORK))
+        active_motion = any(r.get('generation_method') in (METHOD, NAMED_METHOD) and
+                            r.get('status') in ACTIVE_STAGES for r in document.get('items', []))
+        needs_motion = bool(duo_ready or active_motion or slot and (slot in NAMED or solo_ready))
         if os.environ.get('GITHUB_OUTPUT'):
             with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
                 print('motion=' + str(needs_motion).lower(), file=output)
@@ -409,7 +423,9 @@ def main():
         return
     before = STATE.read_bytes() if STATE.exists() else b''
     try:
-        count = produce_due(document, catalog, discovery, SITE, run_id, checkpoint, lambda: datetime.now(NEW_YORK))
+        from scripts.run_duo_motion import produce_due as produce_duos
+        count = produce_duos(document, catalog, discovery, SITE, run_id, checkpoint, lambda: datetime.now(NEW_YORK))
+        count += produce_due(document, catalog, discovery, SITE, run_id, checkpoint, lambda: datetime.now(NEW_YORK))
     finally:
         if os.environ.get('GITHUB_OUTPUT'):
             with open(os.environ['GITHUB_OUTPUT'], 'a') as output:

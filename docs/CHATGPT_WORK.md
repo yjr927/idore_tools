@@ -48,6 +48,7 @@ Work 在自己的云端浏览器中访问 TikTok，通过已授权的 GitHub 插
       "url": "https://www.tiktok.com/@CREATOR/video/VIDEO_ID",
       "material_group": "unknown",
       "subject_group": "solo",
+      "participant_count": 1,
       "original_watched": true,
       "note": "已复看原片，画面只有一位表演者；角色素材分组尚待确认。"
     }
@@ -57,9 +58,11 @@ Work 在自己的云端浏览器中访问 TikTok，通过已授权的 GitHub 插
 
 `material_group` 允许 `male`、`female`、`mixed`、`unknown`；`subject_group` 允许 `solo`（单人）、`group`（多人）、`unknown`。单人／多人与男女素材分组独立，不能以 `mixed` 代替多人。`note` 必须是 1–1000 字的公开观察依据。只有实际观看原片才能标记 `original_watched: true`；未观看时两个分组都必须是 `unknown`。看过但依据不足也应保留 `unknown`。文件不接受密钥、私有角色素材或其他个人信息。
 
+分类复核同样接受可选 `participant_count`：已实看确认的人数填 1–20 的整数，无法确认用 `null`。1 人必须搭配 `subject_group: solo`；2 人及以上必须为 `group`。双人使用 `subject_group: group`、`participant_count: 2`，在 `note` 写清观察到两人的依据；不能从旧 `checks.solo: false` 或标题猜出人数。此字段保存于分类覆盖层，不改写原采集的 `checks.solo`、动作证据或历史快照。下游读取较新的完整观察，按该次 `subject_group` 和人数一起判断；不把新人数与旧 `checks` 拼接。3 人及以上可以如实复核留档，但仍不进入当前男生单人／双人舞采集范围。原分类文件未带此字段时仍可原样重放。
+
 导入只在已有候选上保存带观察时间、观看方式与来源的分类覆盖层，以及独立的最近 30 次分类历史；**不新增视频、不消耗每日趋势名额、不改变首次抓取时间、不改写当次采集的观看与动作证据，也不修改历史采集快照**。相同观察时间的同一批内容可安全重试；同一时间提交不同内容会拒绝，较旧复核不会覆盖较新的分类。之后若有更新的、依据充分的采集分类，应优先显示新分类；没有新分类依据时保留已有复核。
 
-推送后核对已发布 `data/discovery.json`：对应已有视频应出现 `material_classification`，检查本批 `observed_at`、`material_group`、`subject_group`、`note`，并检查首次抓取时间及历史记录未变。无法播放或无法判断的素材如实保留待确认，不能把分类文件写入完成当成全部原片已复核。首次执行本次一次性复核时，先读取本节最新说明；完成后不要自行创建周期性复核计划。
+推送后核对已发布 `data/discovery.json`：对应已有视频应出现 `material_classification`，检查本批 `observed_at`、`material_group`、`subject_group`、`participant_count`（如本批提供）、`note`，并检查首次抓取时间、每日名额及历史记录未变。已有视频仅补人数走此分类入口，不作为当天新趋势重复提交。无法播放或无法判断的素材如实保留待确认，不能把分类文件写入完成当成全部原片已复核。首次执行本次一次性复核时，先读取本节最新说明；完成后不要自行创建周期性复核计划。
 
 ## 固定输入格式（v3）
 

@@ -76,7 +76,7 @@ def mark(document, item, status, stage, message):
 def seed_completed(document):
     for creation in read(SITE / 'data/creations.json', {'items': []})['items']:
         if (creation.get('hidden') is True or creation.get('superseded_by')
-                or creation.get('kind') != 'character' or creation.get('generation_method') in ('photo_sequence', 'agent_motion')
+                or creation.get('kind') != 'character' or creation.get('generation_method') in ('photo_sequence', 'agent_motion', 'duo_motion')
                 or any(i.get('sha256') == creation.get('sha256') for i in document['items'])):
             continue
         item = {k: creation[k] for k in ('title', 'character', 'material_group', 'cast_type', 'video_path', 'poster_path', 'sha256', 'created_at', 'model') if k in creation}
@@ -567,7 +567,7 @@ def main():
                 raise PipelineError('missing_item', '任务不存在，请刷新。')
             if settings.get('revision') != item.get('revision'):
                 raise PipelineError('stale_review', '任务已有更新，请刷新后重试。')
-            completed_remake_review = (item.get('generation_method') == 'character_remake'
+            completed_remake_review = (item.get('generation_method') in ('character_remake', 'duo_motion')
                                        and bool(item.get('video_path')) and action in ('approve', 'reject'))
             if (item.get('agent_plan') or item.get('generation_method') == 'agent_motion') and not completed_remake_review:
                 raise PipelineError('not_ready', '该作品由 Agent 管理，请在成片库查看生成和收件箱状态。')

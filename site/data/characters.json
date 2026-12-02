@@ -601,19 +601,19 @@
       "cast_type": "solo",
       "asset_kind": "single_character",
       "classification_basis": "按用户提供的人物文件夹归档；角色头像呈男生形象，原始图片、视频、音色分开保存。",
-      "canonical_for_ip": false,
-      "canonical_for_role": false,
-      "auto_match_eligible": false,
-      "auto_match_blockers": [
-        "archive_display_only"
-      ],
-      "enabled": false,
+      "canonical_for_ip": true,
+      "canonical_for_role": true,
+      "auto_match_eligible": true,
+      "auto_match_blockers": [],
+      "enabled": true,
       "sha256": "4ec0fb376d177ea1de4126d5f07fffbe221244f7d86cf76a8e645a09b510b1a2",
       "bytes": 1355839,
       "archive_path": "material-archive/2026-11-30/Lumen/图片/002_全身立绘_0000_36168d9b-bec1-4ea6-88c7-aac43079a9ff.png",
       "width": 940,
       "height": 1673,
-      "image_url": "https://raw.githubusercontent.com/yjr927/idore_tools/d5045edb45a86ad43e42b22687a57e4d543de929/material-archive/2026-11-30/Lumen/%E5%9B%BE%E7%89%87/002_%E5%85%A8%E8%BA%AB%E7%AB%8B%E7%BB%98_0000_36168d9b-bec1-4ea6-88c7-aac43079a9ff.png"
+      "image_url": "https://raw.githubusercontent.com/yjr927/idore_tools/d5045edb45a86ad43e42b22687a57e4d543de929/material-archive/2026-11-30/Lumen/%E5%9B%BE%E7%89%87/002_%E5%85%A8%E8%BA%AB%E7%AB%8B%E7%BB%98_0000_36168d9b-bec1-4ea6-88c7-aac43079a9ff.png",
+      "role_id": "lumen",
+      "generation_authorization": "用户指定：双人舞固定 Matthew 与 Lumen；单人仍仅 Matthew。"
     },
     {
       "id": "material-03a42308c3e936d3339892cb",

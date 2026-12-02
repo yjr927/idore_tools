@@ -25,7 +25,7 @@ const queueLabels = {
   plan_ready: '分镜已完成', waiting_trend: '等待达标趋势', waiting_openai: '等待 OpenAI 策划', agent_planning: 'OpenAI 正在选角和写分镜',
   rejected: '已退回制作'
 };
-const productionMethods = new Set(['agent_motion', 'photo_sequence', 'original_character_edit', 'named_reference_motion', 'character_remake']);
+const productionMethods = new Set(['agent_motion', 'duo_motion', 'photo_sequence', 'original_character_edit', 'named_reference_motion', 'character_remake']);
 const problemLabels = {
   reconnect_required: '请重新授权 TikTok。', catalog_unavailable: '暂时无法读取成片库。',
   media_unavailable: '暂时无法读取视频文件。', delivery_uncertain: '有一条投递需要核实。',
@@ -99,7 +99,7 @@ function sourceLink(label, url) {
 }
 
 function filmNotes(record, task) {
-  const approvedTrend = record.generation_method === 'agent_motion' && record.sequence_type === 'trend_remake' && record.planner === 'openai';
+  const approvedTrend = ['agent_motion', 'duo_motion'].includes(record.generation_method) && record.sequence_type === 'trend_remake' && record.planner === 'openai';
   const selected = record.generation_method === 'named_reference_motion' && record.selection_basis === 'user_selected_reference';
   const remake = record.generation_method === 'character_remake' && record.selection_basis === 'user_requested_remake';
   const source = tiktokSource(record.source_url) || tiktokSource(task?.source_url);
@@ -246,7 +246,7 @@ function normalizeFilm(raw) {
     originalEdit: raw.generation_method === 'original_character_edit',
     namedRemake: raw.generation_method === 'named_reference_motion' && raw.selection_basis === 'user_selected_reference',
     ensemble: raw.sequence_type === 'ip_cast',
-    trendRemake: raw.generation_method === 'agent_motion' && raw.planner === 'openai' && raw.sequence_type === 'trend_remake',
+    trendRemake: ['agent_motion', 'duo_motion'].includes(raw.generation_method) && raw.planner === 'openai' && raw.sequence_type === 'trend_remake',
     photoCount: Array.isArray(raw.source_photo_ids) ? new Set(raw.source_photo_ids.filter(id => typeof id === 'string')).size : 0
   };
 }
@@ -462,7 +462,7 @@ function dailyOutput(films, accountFeed, now = Date.now(), schedule = namedSched
   const named = schedule?.references || [];
   const groups = schedule?.date === today
     ? named.map(ref => completed.filter(film => matchesNamed(film.record, ref))).filter(group => group.length)
-    : completed.filter(film => ['agent_motion', 'original_character_edit', 'character_remake'].includes(film.record.generation_method) ||
+    : completed.filter(film => ['agent_motion', 'duo_motion', 'original_character_edit', 'character_remake'].includes(film.record.generation_method) ||
         named.some(ref => matchesNamed(film.record, ref))).map(film => [film]);
   const delivered = accountFeed?.connected
     ? groups.filter(group => group.some(film => ['delivered', 'published'].includes(accountFeed.receipts?.[film.sha]?.state))).length

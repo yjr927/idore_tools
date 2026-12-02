@@ -1,5 +1,6 @@
 """Qualify repeatable, watched choreography with independent creator evidence."""
 import re
+from datetime import datetime, timezone
 from decimal import Decimal
 from urllib.parse import urlsplit
 
@@ -102,19 +103,71 @@ def reproducible_observation(row):
             and (checks.get('repetitive') is True or checks.get('fixed_camera') is True))
 
 
-def participant_count(row):
-    """Return observed performers, never infer exactly two from legacy solo=False."""
-    if not isinstance(row, dict) or row.get('original_watched') is not True:
+def _observation_time(value):
+    if not isinstance(value, str):
         return None
-    checks = row.get('checks')
-    if not isinstance(checks, dict) or type(checks.get('solo')) is not bool:
+    try:
+        parsed = datetime.fromisoformat(value.replace('Z', '+00:00'))
+        return parsed.astimezone(timezone.utc) if parsed.tzinfo is not None else None
+    except (ValueError, OverflowError):
         return None
-    count = row.get('participant_count')
+
+
+def _capture_fact(row, axis):
+    """Select an intact capture observation; do not mix its count with old checks."""
+    observations = row.get('observations')
+    observations = observations if isinstance(observations, list) else []
+    relevant = [item for item in observations if isinstance(item, dict)
+                and _observation_time(item.get('observed_at')) is not None
+                and (axis == 'material' and 'material_group' in item
+                     or axis == 'cast' and isinstance(item.get('checks'), dict) and 'solo' in item['checks'])]
+    if relevant:
+        selected = max(relevant, key=lambda item: _observation_time(item['observed_at']))
+        return selected, _observation_time(selected['observed_at'])
+    # A top-level value retained through an observation with no such field has
+    # no reliable timestamp, matching the existing classification precedence.
+    return row, None if observations else _observation_time(row.get('last_seen_at'))
+
+
+def _count_from_fact(fact, solo):
+    if fact.get('original_watched') is not True or type(solo) is not bool:
+        return None
+    count = fact.get('participant_count')
     if count is None:
-        return 1 if checks['solo'] is True else None
-    if type(count) is not int or not 1 <= count <= 20 or checks['solo'] != (count == 1):
+        return 1 if solo else None
+    if type(count) is not int or not 1 <= count <= 20 or solo != (count == 1):
         return None
     return count
+
+
+def participant_count(row):
+    """Use the latest watched count review; legacy group never implies two."""
+    if not isinstance(row, dict):
+        return None
+    capture, captured_at = _capture_fact(row, 'cast')
+    checks = capture.get('checks') if isinstance(capture.get('checks'), dict) else {}
+    solo = checks.get('solo')
+    review = row.get('material_classification')
+    review = review if isinstance(review, dict) else {}
+    reviewed_at = _observation_time(review.get('observed_at'))
+    subject = review.get('subject_group')
+    if (reviewed_at is not None and subject in ('solo', 'group', 'unknown')
+            and not (capture.get('original_watched') is True and type(solo) is bool
+                     and captured_at is not None and captured_at > reviewed_at)):
+        return _count_from_fact(review, True if subject == 'solo' else False if subject == 'group' else None)
+    return _count_from_fact(capture, solo)
+
+
+def _material_group(row):
+    capture, captured_at = _capture_fact(row, 'material')
+    material = capture.get('material_group') if capture.get('original_watched') is True else 'unknown'
+    review = row.get('material_classification')
+    review = review if isinstance(review, dict) else {}
+    reviewed_at = _observation_time(review.get('observed_at'))
+    if (reviewed_at is not None and review.get('material_group') in ('male', 'female', 'mixed', 'unknown')
+            and not (material in ('male', 'female', 'mixed') and captured_at is not None and captured_at > reviewed_at)):
+        return review['material_group'] if review.get('original_watched') is True else 'unknown'
+    return material
 
 
 def collection_eligible(row):
@@ -124,7 +177,7 @@ def collection_eligible(row):
     Duo casting is an editorial choice and does not require a material group.
     """
     count = participant_count(row)
-    return (count == 1 and row.get('material_group') == 'male' and row.get('kind') in ('hands', 'transition')
+    return (count == 1 and _material_group(row) == 'male' and row.get('kind') in ('hands', 'transition')
             or count == 2 and row.get('kind') == 'hands')
 
 

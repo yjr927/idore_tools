@@ -13,8 +13,10 @@ class PipelineStateTests(unittest.TestCase):
 
     def test_matching_never_crosses_gender_or_people_count(self):
         self.assertEqual(match_character(self.video, [self.character])[1], 'queued')
-        for changed in ({'material_group': 'female'}, {'checks': {'solo': False}}):
-            self.assertEqual(match_character(dict(self.video, **changed), [self.character])[1], 'waiting_material')
+        self.assertEqual(match_character(dict(self.video, material_group='female'), [self.character])[1], 'waiting_material')
+        self.assertEqual(match_character(dict(self.video, checks={'solo':False}), [self.character])[1], 'waiting_classification')
+        self.assertEqual(match_character(dict(self.video, checks={'solo':False}, participant_count=2),
+                                        [self.character])[1], 'waiting_material')
         self.assertEqual(match_character(dict(self.video, material_group='unknown'), [self.character])[1], 'waiting_classification')
 
     def test_transformation_requires_defined_before_and_after(self):

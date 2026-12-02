@@ -75,38 +75,52 @@ function captureMoment(video) {
   return dateParts(video.first_seen_at) ? video.first_seen_at : video.last_seen_at;
 }
 function topicOf(video) { return Object.hasOwn(topicLabels, video.trend_category) ? video.trend_category : 'unknown'; }
-function observedParticipantCount(source) {
-  if (source?.original_watched !== true || typeof source.checks?.solo !== 'boolean') return null;
+function observedParticipantCount(source, solo = source?.checks?.solo) {
+  if (source?.original_watched !== true || typeof solo !== 'boolean') return null;
   const count = source.participant_count;
-  if (count == null) return source.checks.solo === true ? 1 : null;
-  return Number.isInteger(count) && count >= 1 && count <= 20 && source.checks.solo === (count === 1) ? count : null;
+  if (count == null) return solo === true ? 1 : null;
+  return Number.isInteger(count) && count >= 1 && count <= 20 && solo === (count === 1) ? count : null;
+}
+function observationTime(value) {
+  if (typeof value !== 'string' || !/T.*(?:Z|[+-]\d{2}:\d{2})$/.test(value)) return null;
+  const stamp = new Date(value).getTime();
+  return Number.isFinite(stamp) ? stamp : null;
 }
 function axisObservation(video, axis) {
-  const observations = (Array.isArray(video.observations) ? video.observations : []).filter(item => item && typeof item === 'object' && Number.isFinite(new Date(item.observed_at).getTime()) && (axis === 'material' ? Object.hasOwn(item, 'material_group') : item.checks && Object.hasOwn(item.checks, 'solo'))).sort((a, b) => new Date(b.observed_at) - new Date(a.observed_at));
+  const history = Array.isArray(video.observations) ? video.observations : [];
+  const observations = history.filter(item => item && typeof item === 'object' && observationTime(item.observed_at) !== null && (axis === 'material' ? Object.hasOwn(item, 'material_group') : item.checks && Object.hasOwn(item.checks, 'solo'))).sort((a, b) => new Date(b.observed_at) - new Date(a.observed_at));
   const observation = observations[0];
   const source = observation || video;
   const watched = observation ? observation.original_watched === true : workObservation(video);
   const count = watched ? observedParticipantCount(source) : null;
   const value = axis === 'material' ? (watched && Object.hasOwn(materialLabels, source.material_group) ? source.material_group : 'unknown') : (count === 1 ? 'solo' : count === 2 ? 'duo' : watched && source.checks?.solo === false ? 'group' : 'unknown');
-  return { value, count, at: observation ? new Date(observation.observed_at).getTime() : null };
+  const known = watched && (axis === 'material' ? value !== 'unknown' : typeof source.checks?.solo === 'boolean');
+  return { value, count, known, at: observation ? observationTime(observation.observed_at) : history.length ? null : observationTime(video.last_seen_at) };
 }
 function materialOf(video) {
   const fact = axisObservation(video, 'material');
   const reviewed = video.material_classification?.material_group;
-  const newerCapture = fact.value !== 'unknown' && fact.at !== null && fact.at > new Date(video.material_classification?.observed_at).getTime();
-  if (Object.hasOwn(materialLabels, reviewed) && !newerCapture) return reviewed === 'unknown' || video.material_classification.original_watched === true ? reviewed : 'unknown';
+  const reviewedAt = observationTime(video.material_classification?.observed_at);
+  const newerCapture = fact.known && fact.at !== null && fact.at > reviewedAt;
+  if (reviewedAt !== null && Object.hasOwn(materialLabels, reviewed) && !newerCapture) return reviewed === 'unknown' || video.material_classification.original_watched === true ? reviewed : 'unknown';
   return fact.value;
 }
-function castOf(video) {
+function castFact(video) {
   const fact = axisObservation(video, 'cast');
-  const reviewed = video.material_classification?.subject_group;
-  const newerCapture = fact.value !== 'unknown' && fact.at !== null && fact.at > new Date(video.material_classification?.observed_at).getTime();
-  if (Object.hasOwn(castLabels, reviewed) && !newerCapture) return reviewed === 'unknown' || video.material_classification.original_watched === true ? reviewed : 'unknown';
-  return fact.value;
+  const review = video.material_classification;
+  const reviewed = review?.subject_group;
+  const reviewedAt = observationTime(review?.observed_at);
+  const newerCapture = fact.known && fact.at !== null && fact.at > reviewedAt;
+  if (reviewedAt !== null && ['solo', 'group', 'unknown'].includes(reviewed) && !newerCapture) {
+    const count = observedParticipantCount(review, reviewed === 'solo' ? true : reviewed === 'group' ? false : null);
+    const value = count === 1 ? 'solo' : count === 2 ? 'duo' : review.original_watched === true && reviewed === 'group' ? 'group' : 'unknown';
+    return {value, count};
+  }
+  return fact;
 }
+function castOf(video) { return castFact(video).value; }
 function currentCollectionScope(video) {
-  const subjects = castOf(video);
-  const count = axisObservation(video, 'cast').count;
+  const {value:subjects, count} = castFact(video);
   return workObservation(video) && (count === 1 && subjects === 'solo' && materialOf(video) === 'male' && ['hands', 'transition'].includes(video.kind)
     || count === 2 && subjects === 'duo' && video.kind === 'hands');
 }
