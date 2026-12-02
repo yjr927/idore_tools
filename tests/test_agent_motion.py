@@ -12,6 +12,7 @@ from unittest.mock import Mock, patch
 
 from scripts import run_agent_motion as editor
 from scripts.agent_film_planner import FilmPlanError
+from scripts.extract_motion_pose import ExtractionError
 
 
 class AgentMotionTests(unittest.TestCase):
@@ -107,6 +108,105 @@ class AgentMotionTests(unittest.TestCase):
         at = datetime.fromisoformat('2026-11-25T21:00:00-05:00')
         rows = [dict(generation_method=editor.METHOD, sequence_slot='2026-11-25-morning', status='needs_attention')]
         self.assertEqual(editor.next_slot(at, [], rows), '2026-11-25-afternoon')
+
+    def test_final_morning_no_fit_is_never_recharged_and_afternoon_can_finish(self):
+        at = datetime.fromisoformat('2026-12-02T14:05:00-05:00')
+        rejected = {'id': 'agent-2026-12-02-morning', 'sequence_slot': '2026-12-02-morning',
+            'generation_method': editor.METHOD, 'status': 'needs_attention', 'stage': 'planning',
+            'error_code': 'no_fit', 'plan_reserved_at': '2026-12-02T16:07:00Z'}
+        before = copy.deepcopy(rejected)
+        self.doc['items'].append(rejected)
+        self.renderer.return_value = self.site / 'unused-motion.mp4'
+        def cut(raw, shots, target):
+            target.write_bytes(b'finished afternoon film')
+        def archive(site, videos, run, repository):
+            raw = videos[0][0]
+            digest = hashlib.sha256(raw).hexdigest()
+            film = {'kind': 'character', 'sha256': digest, 'video_path': 'generated/video-' + digest[:24] + '.mp4',
+                    'poster_path': 'generated/video-' + digest[:24] + '.jpg'}
+            (site / 'data/creations.json').write_text(json.dumps({'items': [film]}))
+        def produce(*args):
+            return editor.produce(*args, planner=self.planner, motion_renderer=self.renderer)
+        with patch.object(editor, 'finish_cut', side_effect=cut), patch.object(editor, 'merge', side_effect=archive), \
+                patch.object(editor, 'now', return_value=at.isoformat()):
+            args = (self.doc, [self.photo], {'videos': [self.source]}, self.site, '7', lambda d: None, lambda: at, produce)
+            self.assertEqual(editor.produce_due(*args), 1)
+            self.assertEqual(editor.produce_due(*args), 0)
+        self.assertEqual(rejected, before)
+        self.assertEqual([r['sequence_slot'] for r in self.doc['items']],
+                         ['2026-12-02-afternoon', '2026-12-02-morning'])
+        self.planner.assert_called_once()
+        self.renderer.assert_called_once()
+
+    def test_real_unpaid_duo_quality_failure_is_saved_before_solo_production_continues(self):
+        from scripts import duo_generation
+        from scripts.generation_policy import DEFAULT
+        at = datetime.fromisoformat('2026-12-02T14:05:00-05:00')
+        (self.site / 'data/generation-policy.json').write_text(json.dumps(dict(DEFAULT, duo_generation_status='enabled')))
+        raw = b'Independent Lumen original photo fixture'
+        (self.site / 'characters/b.png').write_bytes(raw)
+        cast = [dict(self.photo, canonical_for_role=True), dict(self.photo, canonical_for_role=True,
+            id='role-b', name='Lumen', character_group='Lumen', sha256=hashlib.sha256(raw).hexdigest(),
+            image_url=self.photo['image_url'].replace('/a.png', '/b.png'))]
+        source = dict(self.source, participant_count=2, checks={'solo': False, 'fixed_camera': True})
+        planning, rendering = Mock(), Mock()
+        def reject_motion(*args):
+            raise ExtractionError('duo_no_clear_window', {'windows': [{'start_seconds': 0, 'reason': 'body_tracking_insufficient'}]})
+        def run_duo(doc, catalog, discovery, site, run, save, clock):
+            return duo_generation.produce_duo(doc, source, cast, site, run, save, '2026-12-02-morning',
+                motion_preparer=reject_motion, planner=planning, video_renderer=rendering)
+        persisted = self.site / 'data/pipeline.json'
+        def save(doc):
+            persisted.write_text(json.dumps(doc))
+            return 'b' * 40
+        solo = Mock(return_value=1)
+        with patch.object(duo_generation, 'CAST', [(p['character_group'], p['id'], p['sha256']) for p in cast]):
+            count = editor.produce_day(self.doc, cast, {'videos': [source]}, self.site, '7', save, lambda: at,
+                                       duo_producer=run_duo, solo_producer=solo)
+        self.assertEqual(count, 1)
+        row = self.doc['items'][0]
+        self.assertEqual(row['error_code'], 'duo_no_clear_window')
+        self.assertEqual(json.loads(persisted.read_text())['items'][0], row)
+        self.assertFalse(any(row.get(k) for k in ('agent_plan', 'plan_reserved_at', 'remote_id', 'submission_reserved')))
+        planning.assert_not_called()
+        rendering.assert_not_called()
+        solo.assert_called_once()
+
+    def test_only_durably_saved_known_unpaid_duo_failures_can_be_isolated(self):
+        at = datetime.fromisoformat('2026-12-02T14:05:00-05:00')
+        cases = ['unknown_exception', 'unknown_reason', 'no_save', 'save_failure', 'missing_commit',
+                 'paid_plan', 'paid_video', 'mutated_after_save', 'old_unchanged_failure']
+        for case in cases:
+            with self.subTest(case=case):
+                doc = {'items': []}
+                row = {'id': 'duo-test', 'generation_method': 'duo_motion', 'status': 'needs_attention',
+                       'stage': 'motion', 'error_code': 'duo_no_clear_window'}
+                if case == 'old_unchanged_failure':
+                    doc['items'].append(copy.deepcopy(row))
+                def save(current):
+                    if case == 'save_failure':
+                        raise RuntimeError('Failed to persist checkpoint')
+                    return '' if case == 'missing_commit' else 'b' * 40
+                def fail(doc, catalog, discovery, site, run, checkpoint, clock):
+                    if case == 'unknown_exception':
+                        raise RuntimeError('Unclassified failure')
+                    if case == 'unknown_reason':
+                        row['error_code'] = 'required_cpu_dependencies_missing'
+                    if case == 'paid_plan':
+                        row['plan_reserved_at'] = 'already reserved'
+                    if case == 'paid_video':
+                        row['remote_id'] = 'existing provider task'
+                    doc['items'] = [row]
+                    if case != 'no_save':
+                        checkpoint(doc)
+                    if case == 'mutated_after_save':
+                        row['revision'] = 2
+                    raise ExtractionError(row['error_code'])
+                solo = Mock()
+                with self.assertRaises((RuntimeError, ExtractionError)):
+                    editor.produce_day(doc, [], {}, self.site, '7', save, lambda: at,
+                                       duo_producer=fail, solo_producer=solo)
+                solo.assert_not_called()
 
     def test_only_two_named_slots_on_november_23_in_new_york(self):
         first, second = editor.NAMED

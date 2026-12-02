@@ -1,5 +1,6 @@
 """Plan and edit a verified TikTok motion remake with approved character photography."""
 from datetime import datetime
+import copy
 import hashlib
 import json
 import os
@@ -382,6 +383,14 @@ def produce_due(document, catalog, discovery, site, run_id, save, clock, produce
         if not slot:
             break
         attempted.add(slot)
+        prior = [r for r in document.get('items', []) if r.get('generation_method') == METHOD
+                 and r.get('sequence_slot') == slot]
+        if (slot not in NAMED and len(prior) == 1 and prior[0].get('id') == 'agent-' + slot
+                and prior[0].get('status') == 'needs_attention' and prior[0].get('error_code') == 'no_fit'
+                and not any(prior[0].get(k) for k in ('agent_plan', 'remote_id', 'submission_reserved', 'video_path'))):
+            # The prior paid decision is final. Keep it intact and let a later
+            # due slot consider current inputs; never recharge this request.
+            continue
         try:
             generated = producer(document, catalog, discovery, site, run_id, slot, save)
         except Exception:
@@ -395,6 +404,36 @@ def produce_due(document, catalog, discovery, site, run_id, save, clock, produce
         elif slot not in NAMED:
             break
     return count
+
+
+def produce_day(document, catalog, discovery, site, run_id, save, clock, *, duo_producer=None, solo_producer=None):
+    """Isolate only a known, durably saved unpaid duo motion rejection."""
+    from scripts.extract_motion_pose import ExtractionError
+    from scripts.run_duo_motion import motion_failed_before_payment, produce_due as produce_duos
+    before = {r.get('id'): copy.deepcopy(r) for r in document.get('items', [])}
+    last_saved = None
+
+    def save_duo(current):
+        nonlocal last_saved
+        commit = save(current)  # Any save/push failure propagates unchanged.
+        last_saved = (commit, copy.deepcopy(current.get('items', [])))
+        return commit
+
+    try:
+        count = (duo_producer or produce_duos)(document, catalog, discovery, site, run_id, save_duo, clock)
+    except ExtractionError as exc:
+        saved_rows = last_saved[1] if last_saved is not None else []
+        durable = last_saved is not None and isinstance(last_saved[0], str) and re.fullmatch(r'[a-f0-9]{40}', last_saved[0])
+        rejected = [r for r in document.get('items', []) if motion_failed_before_payment(r)
+                    and r.get('error_code') == exc.reason and r != before.get(r.get('id'))
+                    and r in saved_rows]
+        if not durable or len(rejected) != 1:
+            raise
+        # A prior duet may already have finished before this free failure.
+        count = sum(bool(r.get('video_path')) and r.get('status') == 'pending_review'
+                    and r.get('generation_method') == 'duo_motion'
+                    and not before.get(r.get('id'), {}).get('video_path') for r in document.get('items', []))
+    return count + (solo_producer or produce_due)(document, catalog, discovery, site, run_id, save, clock)
 
 
 def main():
@@ -425,9 +464,7 @@ def main():
         return
     before = STATE.read_bytes() if STATE.exists() else b''
     try:
-        from scripts.run_duo_motion import produce_due as produce_duos
-        count = produce_duos(document, catalog, discovery, SITE, run_id, checkpoint, lambda: datetime.now(NEW_YORK))
-        count += produce_due(document, catalog, discovery, SITE, run_id, checkpoint, lambda: datetime.now(NEW_YORK))
+        count = produce_day(document, catalog, discovery, SITE, run_id, checkpoint, lambda: datetime.now(NEW_YORK))
     finally:
         if os.environ.get('GITHUB_OUTPUT'):
             with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
