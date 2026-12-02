@@ -14,10 +14,10 @@
       "approval": {
         "status": "pending"
       },
-      "status": "agent_planning",
+      "status": "plan_ready",
       "stage": "planning",
       "error_code": "",
-      "message": "正在向 OpenRouter 提交分镜策划请求。",
+      "message": "OpenAI 分镜、素材及文案已保存。",
       "source_url": "https://www.tiktok.com/@shob777/video/7708009813573209351",
       "source_title": "ILLIT 单人西装舞：扶腰侧摆、抬膝与脸侧手势",
       "source_snapshot": {
@@ -117,8 +117,8 @@
           "likes": "332.2K"
         }
       },
-      "updated_at": "2026-12-02T23:45:46.607448Z",
-      "revision": "1a09481046cddc4a159d73350198c10669482606063992deeab20ae99c59482d",
+      "updated_at": "2026-12-02T23:45:51.715204Z",
+      "revision": "26bb55a7155359d81c7977bb044d1ec85ca9150b37ee674568504dbb2563343e",
       "source_scan_count": 1,
       "eligible_trend_count": 1,
       "planner_hold_reason": "The approved identity photo is styles_ready=false, but this trend requires the documented suit outfit and no transformation support is available in the supplied image set.",
@@ -134,7 +134,111 @@
         }
       ],
       "planning_repair": "fixed-source-wardrobe-v3",
-      "plan_reserved_at": "2026-12-02T23:45:46.607414Z"
+      "plan_reserved_at": "2026-12-02T23:45:46.607414Z",
+      "planner": "openai",
+      "planner_model": "openai/gpt-5.4-mini",
+      "planner_provider": "openrouter",
+      "execution_host": "github_actions",
+      "sequence_type": "trend_remake",
+      "trend_verified": true,
+      "source_metrics": {
+        "views": null,
+        "likes": 332200
+      },
+      "source_metric_display": {
+        "views": "",
+        "likes": "332.2K"
+      },
+      "source_observed_at": "2026-12-02T16:02:58.765000+00:00",
+      "source_peers": [
+        {
+          "url": "https://www.tiktok.com/@iknownat/video/7707698477886737678",
+          "creator": "iknownat",
+          "note": "本轮重新实播；页面11-14。停车场两人前后站位，开场双手置腰/背后、分腿左右移重心并偏头；后段手从胸前靠近下巴、另一手扶腰配屈膝侧摆，与主片可辨认组合对应。衣着、场景和人数/站位不同，不是仅凭同音频。"
+        },
+        {
+          "url": "https://www.tiktok.com/@kiaramia.w/video/7709649970852367630",
+          "creator": "kiaramia.w",
+          "note": "本轮重新实播；页面11-19。舞室粉色球衣领舞，背景另有至少3名参与者。确认扶腰分腿侧摆、偏头的开场，以及后段手臂向侧展开配屈膝移重心的同款组合；场景、人数与幅度不同。仅作其他创作者跟拍证据，不作为符合1/2人限制的主候选。"
+        }
+      ],
+      "peer_count": 2,
+      "source_photo_ids": [
+        "material-1c7c4c0ab1c82e5b44bd8b6d"
+      ],
+      "source_photo_sha256": [
+        "548abd02a742d94571702a9573179eacd83b2f220f84f5dd68db7c39f98c12b1"
+      ],
+      "source_roles": [
+        "Matthew"
+      ],
+      "character": "Matthew",
+      "character_id": "material-1c7c4c0ab1c82e5b44bd8b6d",
+      "material_group": "male",
+      "cast_type": "solo",
+      "shots": [
+        {
+          "photo_id": "material-1c7c4c0ab1c82e5b44bd8b6d",
+          "framing": "wide",
+          "overlay": ""
+        },
+        {
+          "photo_id": "material-1c7c4c0ab1c82e5b44bd8b6d",
+          "framing": "medium",
+          "overlay": ""
+        },
+        {
+          "photo_id": "material-1c7c4c0ab1c82e5b44bd8b6d",
+          "framing": "close",
+          "overlay": ""
+        }
+      ],
+      "caption": "A quick side sway, then that knee lift hits clean.",
+      "hashtags": [
+        "#KpopDance",
+        "#SuitDance",
+        "#SideSway",
+        "#KneeLift"
+      ],
+      "hook": "A quick side sway, then that knee lift hits clean.",
+      "agent_plan": {
+        "provider": "openrouter",
+        "model": "openai/gpt-5.4-mini",
+        "execution_host": "github_actions",
+        "trend_id": "tiktok-7708009813573209351",
+        "source_id": "tiktok-7708009813573209351",
+        "source_url": "https://www.tiktok.com/@shob777/video/7708009813573209351",
+        "material_group": "male",
+        "cast_type": "solo",
+        "photo_ids": [
+          "material-1c7c4c0ab1c82e5b44bd8b6d"
+        ],
+        "shots": [
+          {
+            "photo_id": "material-1c7c4c0ab1c82e5b44bd8b6d",
+            "framing": "wide",
+            "overlay": ""
+          },
+          {
+            "photo_id": "material-1c7c4c0ab1c82e5b44bd8b6d",
+            "framing": "medium",
+            "overlay": ""
+          },
+          {
+            "photo_id": "material-1c7c4c0ab1c82e5b44bd8b6d",
+            "framing": "close",
+            "overlay": ""
+          }
+        ],
+        "hook": "A quick side sway, then that knee lift hits clean.",
+        "caption": "A quick side sway, then that knee lift hits clean.",
+        "hashtags": [
+          "#KpopDance",
+          "#SuitDance",
+          "#SideSway",
+          "#KneeLift"
+        ]
+      }
     },
     {
       "id": "agent-2026-12-02-afternoon",
@@ -1745,7 +1849,7 @@
     ],
     "duo_generation_status": "enabled"
   },
-  "updated_at": "2026-12-02T23:45:46.607527Z",
+  "updated_at": "2026-12-02T23:45:51.715279Z",
   "source_queue": [
     {
       "id": "source-7712632646970494222",
