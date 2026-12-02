@@ -1734,7 +1734,7 @@
     ],
     "duo_generation_status": "enabled"
   },
-  "updated_at": "2026-12-02T23:38:39.198960Z",
+  "updated_at": "2026-12-02T23:38:40.380789Z",
   "source_queue": [
     {
       "id": "source-7712632646970494222",
@@ -2001,10 +2001,10 @@
       "first_collected_at": "2026-12-02T16:02:58.765000+00:00",
       "last_source_observed_at": "2026-12-02T16:02:58.765000+00:00",
       "created_at": "2026-12-02T23:38:31.721111Z",
-      "updated_at": "2026-12-02T23:38:33.488486Z",
-      "status": "processing",
-      "message": "正在处理这条原片。",
-      "error_code": ""
+      "updated_at": "2026-12-02T23:38:40.380714Z",
+      "status": "needs_attention",
+      "message": "这条原片的分镜暂未通过：The approved identity photo is styles_ready=false, but this trend requires the documented suit outfit and no transformation support is available in the supplied image set. 本条任务已保留，其他原片可继续处理。",
+      "error_code": "no_fit"
     },
     {
       "id": "source-7706633304702848276",
