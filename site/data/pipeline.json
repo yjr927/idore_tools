@@ -2,6 +2,67 @@
   "schema_version": 1,
   "items": [
     {
+      "id": "remake-matthew-bizzyboom-20261201",
+      "created_at": "2026-12-02T03:17:23.555602Z",
+      "generation_method": "character_remake",
+      "request_sha256": "3a64f6ba771f42c120f77cdcd9feb29cfdce96c890e3b701e120d93287801162",
+      "approval": {
+        "status": "pending"
+      },
+      "remake_binding": [
+        "video-36dc967ec3fc7e4cd1060f94",
+        "material-1c7c4c0ab1c82e5b44bd8b6d",
+        "548abd02a742d94571702a9573179eacd83b2f220f84f5dd68db7c39f98c12b1",
+        "56c856b3d1f4187573caafdb3c71126aa6e95c2a9eafc52c9df8581fdf2219f2",
+        "bytedance/seedance-2.5",
+        "openai/gpt-5.4-mini"
+      ],
+      "character": "Matthew",
+      "character_id": "material-1c7c4c0ab1c82e5b44bd8b6d",
+      "character_image": "https://raw.githubusercontent.com/yjr927/idore_tools/d5045edb45a86ad43e42b22687a57e4d543de929/material-archive/2026-11-30/Matthew/%E5%9B%BE%E7%89%87/117_%E5%85%A8%E8%BA%AB%E7%AB%8B%E7%BB%98_0000_040c5dd0-5917-4ece-a2e6-881d186f726f.png",
+      "material_group": "male",
+      "cast_type": "solo",
+      "source_film_id": "video-36dc967ec3fc7e4cd1060f94",
+      "source_id": "tiktok-7706633304702848276",
+      "source_url": "https://www.tiktok.com/@bizzyboom/video/7706633304702848276",
+      "source_title": "Bizzyboom hand-gesture dance",
+      "selection_basis": "user_requested_remake",
+      "trend_verified": false,
+      "original_watched": true,
+      "transformation": "none",
+      "kind": "hands",
+      "motion_summary": "Previously observed solo hand-gesture dance with phone-hand gesture; no transformation.",
+      "clay_reference_url": "https://raw.githubusercontent.com/yjr927/idore_tools/cce63dabd044b1a8131fc49158479bffa31aaee5/reference-assets/clay-bizzyboom.mp4",
+      "clay_path": "https://raw.githubusercontent.com/yjr927/idore_tools/cce63dabd044b1a8131fc49158479bffa31aaee5/reference-assets/clay-bizzyboom.mp4",
+      "clay_sha256": "56c856b3d1f4187573caafdb3c71126aa6e95c2a9eafc52c9df8581fdf2219f2",
+      "clay_quality": {
+        "source_pixels_used": false,
+        "duration": 6,
+        "reused_verified_archive": true
+      },
+      "motion_reference_method": "archived_clay",
+      "source_photo_ids": [
+        "material-1c7c4c0ab1c82e5b44bd8b6d"
+      ],
+      "source_photo_sha256": [
+        "548abd02a742d94571702a9573179eacd83b2f220f84f5dd68db7c39f98c12b1"
+      ],
+      "model": "bytedance/seedance-2.5",
+      "planner": "OpenAI",
+      "planner_provider": "openrouter",
+      "planner_model": "openai/gpt-5.4-mini",
+      "execution_host": "github_actions",
+      "caption_basis": "verified_motion_storyboard",
+      "copy_note": "Content and character suggestions; no current trend popularity has been verified.",
+      "plan_reserved_at": "2026-12-02T03:17:23.568258Z",
+      "status": "agent_planning",
+      "stage": "planning",
+      "message": "正在为 Matthew 规划英文分镜、文案与标签。",
+      "error_code": "",
+      "updated_at": "2026-12-02T03:17:23.568266Z",
+      "revision": "e037df565c8ddad20300993203cdd93e97c954911a29857eff8914ab33fa5865"
+    },
+    {
       "id": "agent-2026-12-01-morning",
       "generation_method": "agent_motion",
       "created_at": "2026-12-01T16:34:04.410434Z",
@@ -992,5 +1053,5 @@
     "copy_provider": "openrouter",
     "copy_model": "openai/gpt-5.4-mini"
   },
-  "updated_at": "2026-12-01T16:34:04.419444Z"
+  "updated_at": "2026-12-02T03:17:23.568294Z"
 }
