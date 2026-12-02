@@ -9,12 +9,12 @@
       "title": "TikTok 热门复刻",
       "source_scan_count": 21,
       "eligible_trend_count": 1,
-      "status": "agent_planning",
+      "status": "needs_attention",
       "stage": "planning",
-      "message": "正在向 OpenRouter 提交分镜策划请求。",
-      "error_code": "",
-      "updated_at": "2026-12-02T16:07:48.752720Z",
-      "revision": "c57574163e705b2449f3869c2dd1e675f54cbfcc8b9b8cb92bd81a03e30cd8c6",
+      "message": "OpenAI 未找到符合要求的原片与角色组合。",
+      "error_code": "no_fit",
+      "updated_at": "2026-12-02T16:07:52.789155Z",
+      "revision": "de58efdf746d76ccd1235670ec5ad82d04c04a48bb718afa22e64864a00b6bcc",
       "plan_reserved_at": "2026-12-02T16:07:48.752696Z"
     },
     {
@@ -1190,5 +1190,5 @@
     ],
     "duo_generation_status": "waiting_motion_support"
   },
-  "updated_at": "2026-12-02T16:07:48.752759Z"
+  "updated_at": "2026-12-02T16:07:52.789207Z"
 }
