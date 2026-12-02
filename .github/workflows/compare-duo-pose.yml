@@ -1,0 +1,41 @@
+name: Compare observed duo pose detection without generation
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/compare_duo_pose_detection.py'
+      - '.github/workflows/compare-duo-pose.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /scripts/
+            /tests/
+            /video_service.py
+            /requirements-motion.txt
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install CPU diagnostic dependencies
+        run: python -m pip install --disable-pip-version-check -r requirements-motion.txt
+      - name: Verify private-source comparison safeguards
+        run: python -m unittest tests.test_compare_duo_pose_detection -v
+      - name: Compare identical frames without generating or uploading media
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          TF_CPP_MIN_LOG_LEVEL: '3'
+        run: python scripts/compare_duo_pose_detection.py
