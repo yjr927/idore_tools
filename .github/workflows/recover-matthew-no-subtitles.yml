@@ -1,0 +1,68 @@
+name: Restore Matthew without subtitles
+on:
+  push:
+    branches: [main]
+    paths: ['site/data/matthew-subtitle-free-request.json']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  recover:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    concurrency:
+      group: idore-production
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    outputs:
+      changed: ${{ steps.recover.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install the video editor
+        run: |
+          if ! command -v ffprobe >/dev/null || ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq ffmpeg
+          fi
+      - name: Check GET-only recovery, archive preservation and subtitle-free export
+        run: python -m unittest discover -s tests -p 'test_matthew_no_subtitles.py' -v
+      - name: Recover the fixed existing task and save a new review version
+        id: recover
+        env:
+          PIPELINE_PERSIST: 'true'
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+        run: python scripts/recover_matthew_no_subtitles.py
+  deploy:
+    needs: recover
+    if: always() && needs.recover.outputs.changed == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - uses: actions/deploy-pages@v4
+        id: deployment

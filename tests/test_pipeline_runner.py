@@ -51,6 +51,31 @@ class PipelineRunnerTests(unittest.TestCase):
         self.assertEqual(document['connections']['openai']['status'], 'insufficient_quota')
         self.assertEqual(document['connections']['openrouter']['status'], 'connected')
 
+    def test_seed_completed_never_reintroduces_hidden_or_superseded_review_versions(self):
+        current = self.approved()
+        current['previous_versions'] = [{'sha256': 'b' * 64, 'video_path': 'generated/old-captioned.mp4'}]
+        document = self.document(current)
+        original_current = copy.deepcopy(current)
+        def film(letter, **flags):
+            return {'id': 'video-' + letter * 24, 'sha256': letter * 64, 'kind': 'character',
+                    'generation_method': 'character_remake', 'character': 'Matthew',
+                    'video_path': 'generated/video-' + letter * 24 + '.mp4', **flags}
+        catalog = {'items': [film('a'), film('b', hidden=True),
+            film('c', superseded_by='video-' + 'a' * 24),
+            film('d', hidden=True, superseded_by='video-' + 'a' * 24), film('e')]}
+        manifest = self.site / 'data/creations.json'
+        manifest.write_text(json.dumps(catalog))
+        before = manifest.read_bytes()
+        runner.seed_completed(document)
+        self.assertEqual([r['sha256'] for r in document['items']], ['a' * 64, 'e' * 64])
+        self.assertEqual(document['items'][0], original_current)
+        self.assertTrue(approved_content(document['items'][0]))
+        self.assertEqual(document['items'][1]['status'], 'generating_copy')
+        seeded = copy.deepcopy(document)
+        runner.seed_completed(document)
+        self.assertEqual(document, seeded)
+        self.assertEqual(manifest.read_bytes(), before)
+
     def test_router_copy_success_and_errors_do_not_clear_direct_openai_history(self):
         item = self.approved()
         document = self.document(item)

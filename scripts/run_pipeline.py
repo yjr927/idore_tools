@@ -75,7 +75,8 @@ def mark(document, item, status, stage, message):
 
 def seed_completed(document):
     for creation in read(SITE / 'data/creations.json', {'items': []})['items']:
-        if (creation.get('kind') != 'character' or creation.get('generation_method') in ('photo_sequence', 'agent_motion')
+        if (creation.get('hidden') is True or creation.get('superseded_by')
+                or creation.get('kind') != 'character' or creation.get('generation_method') in ('photo_sequence', 'agent_motion')
                 or any(i.get('sha256') == creation.get('sha256') for i in document['items'])):
             continue
         item = {k: creation[k] for k in ('title', 'character', 'material_group', 'cast_type', 'video_path', 'poster_path', 'sha256', 'created_at', 'model') if k in creation}
