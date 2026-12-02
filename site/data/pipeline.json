@@ -259,7 +259,8 @@
       },
       "clay_reference_url": "https://raw.githubusercontent.com/yjr927/idore_tools/f49c3703bbf29167cb4fc0debc27db64485d3ad9/site/generated/clay-7708009813573209351.mp4",
       "submission_reserved": true,
-      "model": "bytedance/seedance-2.5"
+      "model": "bytedance/seedance-2.5",
+      "remote_id": "gen-vid-1796255252-81RuZm6Y76030BIfUFHV"
     },
     {
       "id": "agent-2026-12-02-afternoon",
@@ -1870,7 +1871,7 @@
     ],
     "duo_generation_status": "enabled"
   },
-  "updated_at": "2026-12-02T23:47:30.970032Z",
+  "updated_at": "2026-12-02T23:47:38.147644Z",
   "source_queue": [
     {
       "id": "source-7712632646970494222",
