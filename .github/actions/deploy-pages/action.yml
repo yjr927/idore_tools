@@ -1,0 +1,33 @@
+name: Deploy verified Pages artifact
+description: Deploy the exact uploaded artifact through GitHub Pages REST, without listing Twirp artifacts.
+inputs:
+  artifact_id:
+    description: artifact_id output from actions/upload-pages-artifact in this workflow run
+    required: true
+  build_version:
+    description: Full commit SHA actually checked out and built
+    required: true
+  token:
+    description: GitHub token with actions read, pages write and job id-token write
+    required: true
+    default: ${{ github.token }}
+  timeout:
+    description: Maximum total duration in milliseconds, capped at 600000
+    default: '600000'
+outputs:
+  page_url:
+    description: Successfully deployed Pages URL
+    value: ${{ steps.deploy.outputs.page_url }}
+runs:
+  using: composite
+  steps:
+    - name: Deploy uploaded Pages artifact by ID
+      id: deploy
+      shell: bash
+      env:
+        PAGES_ARTIFACT_ID: ${{ inputs.artifact_id }}
+        PAGES_BUILD_VERSION: ${{ inputs.build_version }}
+        PAGES_GITHUB_TOKEN: ${{ inputs.token }}
+        PAGES_TIMEOUT: ${{ inputs.timeout }}
+        PAGES_ACTION_PATH: ${{ github.action_path }}
+      run: node "$PAGES_ACTION_PATH/deploy.mjs"

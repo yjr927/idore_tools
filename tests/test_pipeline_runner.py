@@ -277,25 +277,32 @@ class PipelineRunnerTests(unittest.TestCase):
         paid_render.assert_not_called()
 
     def test_completed_character_remake_can_be_reviewed_but_not_rerendered_or_recopied(self):
-        original = self.approved()
-        original.update(status='pending_review', generation_method='character_remake',
-                        agent_plan={'photo_ids':['matthew']}, approval={'status':'pending'})
-        touch(original)
-        with patch.object(runner,'send_draft') as send, patch.object(runner,'generate_video') as generate, \
-                patch.object(runner,'copy_for') as copy_call:
-            code, saved = self.run_action(copy.deepcopy(original),'approve',caption='Matthew caught the beat.',hashtags='#Matthew #CharacterEdit')
-            self.assertEqual(code,0)
-            self.assertEqual(saved['items'][0]['status'],'approved')
-            send.assert_called_once()
-            code, saved = self.run_action(copy.deepcopy(original),'reject')
-            self.assertEqual(code,0)
-            self.assertEqual(saved['items'][0]['status'],'rejected')
-            for action in ('copy','retry'):
-                code, saved = self.run_action(copy.deepcopy(original),action)
-                self.assertEqual(code,1)
-                self.assertEqual(saved['last_error']['code'],'not_ready')
-            generate.assert_not_called()
-            copy_call.assert_not_called()
+        for method in ('character_remake', 'duo_motion'):
+            with self.subTest(generation_method=method):
+                original = self.approved()
+                original.update(status='pending_review', generation_method=method,
+                                agent_plan={'photo_ids':['matthew']}, approval={'status':'pending'})
+                if method == 'duo_motion':
+                    original.update(character='Matthew + Lumen', cast_type='group', participant_count=2,
+                                    source_roles=['Matthew', 'Lumen'],
+                                    agent_plan={'photo_ids':['matthew', 'lumen']})
+                touch(original)
+                with patch.object(runner,'send_draft') as send, patch.object(runner,'generate_video') as generate, \
+                        patch.object(runner,'copy_for') as copy_call:
+                    code, saved = self.run_action(copy.deepcopy(original),'approve',caption='Matthew caught the beat.',hashtags='#Matthew #CharacterEdit')
+                    self.assertEqual(code,0)
+                    self.assertEqual(saved['items'][0]['status'],'approved')
+                    send.assert_called_once()
+                    code, saved = self.run_action(copy.deepcopy(original),'reject')
+                    self.assertEqual(code,0)
+                    self.assertEqual(saved['items'][0]['status'],'rejected')
+                    for action in ('copy','retry'):
+                        code, saved = self.run_action(copy.deepcopy(original),action)
+                        self.assertEqual(code,1)
+                        self.assertEqual(saved['last_error']['code'],'not_ready')
+                    send.assert_called_once()
+                    generate.assert_not_called()
+                    copy_call.assert_not_called()
 
     def test_planned_motion_rechecks_real_evidence_and_returns_unarchived_clip(self):
         source_id = '1234567890123456789'

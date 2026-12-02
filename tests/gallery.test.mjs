@@ -3,11 +3,21 @@ import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 
+function element(tag) {
+  return {tagName:tag.toUpperCase(), children:[], attributes:{},
+    addEventListener() {}, querySelector() { return null; },
+    append(...children) { this.children.push(...children); },
+    replaceChildren(...children) { this.children = children; },
+    setAttribute(name, value) { this.attributes[name] = value; },
+    removeAttribute(name) { delete this.attributes[name]; }};
+}
+
 const context = vm.createContext({
   location: new URL('https://example.test/gallery.html'),
   URL, AbortSignal, fetch: () => new Promise(() => {}),
   document: {
     addEventListener() {},
+    createElement:element,
     querySelector: () => ({addEventListener() {}, setAttribute() {}})
   },
   window: {addEventListener() {}}, setInterval() {}
@@ -79,6 +89,44 @@ test('a commissioned character remake counts as a film without claiming a verifi
   assert.equal(notes.remake, true);
   assert.equal(notes.trend, false);
   assert.equal(dailyOutput(validFilms([record]), {connected:false}, Date.parse(record.generated_at)).generated, 1);
+});
+
+test('duo films count on ordinary dates and remain downloadable while pending review; clay is not a finished film', () => {
+  const stamp = '2026-12-02T16:00:00Z';
+  const record = {...film('d', stamp, 'duo_motion'), title:'Matthew + Lumen · Duo dance',
+    participant_count:2, source_roles:['Matthew', 'Lumen'], material_group:'male',
+    caption:'Two steps, one beat.', hashtags:['#Matthew', '#Lumen', '#DuetDance'],
+    status:'pending_review', approval:{status:'pending'}};
+  const clayPath = 'generated/clay-duo-7712632646970494222.mp4';
+  const clay = {...film('e', stamp, 'duo_motion'), kind:'clay', video_path:clayPath};
+  const inProgress = {...film('f', stamp, 'duo_motion'), video_path:clayPath,
+    status:'rendering_clay', clay_path:clayPath};
+  const visible = validFilms([record, record, clay, inProgress]);
+  assert.equal(visible.length, 1);
+  assert.equal(visible[0].sha, record.sha256);
+  assert.equal(dailyOutput(visible, {connected:false}, Date.parse(stamp), null).generated, 1);
+  assert.equal(dailyOutput(visible, {connected:true, receipts:{}}, Date.parse(stamp), null).delivered, 0);
+  assert.equal(filmDeliveryLink(clay, null), null);
+  assert.equal(filmDeliveryLink(inProgress, null), null);
+  context.pendingDuo = record;
+  try {
+    vm.runInContext('queue = [pendingDuo]; feed = {connected:false};', context);
+    const {cardFor, filmStatus} = vm.runInContext('({cardFor, filmStatus})', context);
+    assert.equal(filmStatus(visible[0])[0], '已生成 · 待审核');
+    const card = cardFor(visible[0]);
+    const descendants = node => [node, ...(node.children || []).flatMap(descendants)];
+    const nodes = descendants(card);
+    const download = nodes.find(node => node.tagName === 'A' && node.download);
+    assert.equal(download.textContent, '下载 MP4');
+    assert.equal(download.download, record.id + '.mp4');
+    assert.equal(download.href, new URL(record.video_path, context.location).href);
+    assert.equal(nodes.find(node => node.tagName === 'VIDEO').src, download.href);
+    assert.ok(nodes.some(node => node.textContent === '已生成 · 待审核'));
+    assert.ok(!nodes.some(node => node.textContent === '已送达 TikTok 收件箱'));
+  } finally {
+    vm.runInContext('queue = null; feed = null; cardCache.clear();', context);
+    delete context.pendingDuo;
+  }
 });
 
 test('replaced captioned exports are excluded from gallery, counts and delivery', () => {

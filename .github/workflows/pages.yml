@@ -2,13 +2,14 @@ name: Publish trend viewer
 on:
   push:
     branches: [main]
-    paths: ['site/**', 'work-results/latest.json', 'work-results/classifications.json', 'scripts/import_work_results.py', 'scripts/import_material_classifications.py', 'tests/test_work_results.py', 'tests/test_material_classifications.py', '.github/workflows/pages.yml']
+    paths: ['site/**', 'work-results/latest.json', 'work-results/classifications.json', 'scripts/import_work_results.py', 'scripts/import_material_classifications.py', 'tests/test_work_results.py', 'tests/test_material_classifications.py', '.github/workflows/pages.yml', '.github/actions/deploy-pages/**']
   workflow_dispatch:
   workflow_run:
     workflows: ['TikTok public discovery', 'Verify Script Character Agent on OpenRouter']
     types: [completed]
 permissions:
   contents: write
+  actions: read
   pages: write
   id-token: write
 concurrency:
@@ -17,7 +18,7 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -47,8 +48,17 @@ jobs:
           fi
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
+        id: pages_artifact
         with:
           path: site
+          name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Identify the published revision
+        id: pages_revision
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - name: Deploy viewer
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: ./.github/actions/deploy-pages
+        with:
+          artifact_id: ${{ steps.pages_artifact.outputs.artifact_id }}
+          build_version: ${{ steps.pages_revision.outputs.sha }}
+          timeout: '360000'
