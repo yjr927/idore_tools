@@ -194,6 +194,35 @@ class CharacterRemakeTests(unittest.TestCase):
             with self.assertRaises(PipelineError):
                 remake.validate_plan(dict(PLAN, **change), key='secret-token-123')
 
+    def test_internal_motion_reference_cannot_become_viewer_copy(self):
+        variants = [dict(PLAN, caption='Matthew keeps it clean and steady with this faceless clay dance remake.'),
+                    dict(PLAN, title='Matthew performs a clay dance'),
+                    dict(PLAN, hook='Inside the production workflow')]
+        for tag in ('#ClayDance', '#FacelessDance', '#WorkFlow', '#WhiteModelDance', '#MotionReference'):
+            variants.append(dict(PLAN, hashtags=['#Matthew', '#VirtualIdol', tag]))
+        overlay = copy.deepcopy(PLAN)
+        overlay['shots'][1]['overlay'] = 'A face-less dance'
+        variants.append(overlay)
+        for plan in variants:
+            with self.subTest(plan=plan), self.assertRaises(PipelineError) as error:
+                remake.validate_plan(plan)
+            self.assertEqual(error.exception.code, 'invalid_plan')
+        # This is still useful information for the editor, outside viewer copy.
+        self.assertEqual(remake.validate_plan(copy.deepcopy(PLAN)), PLAN)
+
+    def test_reference_copy_failure_stops_video_without_repeating_paid_planning(self):
+        def reference_caption(*args):
+            plan = self.planner(*args)
+            plan['caption'] = 'Matthew keeps it clean and steady with this faceless clay dance remake.'
+            return plan
+        with self.assertRaises(PipelineError) as error:
+            self.run_one(planner=reference_caption)
+        self.assertEqual(error.exception.code, 'invalid_plan')
+        with self.assertRaises(PipelineError) as retry:
+            self.run_one()
+        self.assertEqual(retry.exception.code, 'submission_uncertain')
+        self.assertEqual(self.calls, {'planner': 1, 'submit': 0, 'recover': 0})
+
 
 if __name__ == '__main__':
     unittest.main()

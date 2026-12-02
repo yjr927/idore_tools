@@ -9,7 +9,7 @@
       "cast_type": "solo",
       "created_at": "2026-12-02T03:21:22.927797Z",
       "model": "bytedance/seedance-2.5",
-      "duration": 6.0,
+      "duration": 6,
       "resolution": "720p",
       "aspect_ratio": "9:16",
       "video_path": "generated/video-ad14d69a54d6f8eba3606066.mp4",
@@ -39,7 +39,7 @@
       "planner_model": "openai/gpt-5.4-mini",
       "execution_host": "github_actions",
       "hook": "Hands up—Matthew’s got the move.",
-      "caption": "Matthew keeps it clean and steady with this faceless clay dance remake. Just a tight rhythm, clear hand work, and the full body groove.",
+      "caption": "Matthew has the hand moves. Can you keep up?",
       "caption_basis": "verified_motion_storyboard",
       "copy_note": "Content and character suggestions; no current trend popularity has been verified.",
       "shots": [
@@ -62,8 +62,8 @@
       "hashtags": [
         "#Matthew",
         "#VirtualIdol",
-        "#ClayDance",
-        "#FacelessDance"
+        "#HandDance",
+        "#AIDance"
       ],
       "generated_at": "2026-12-02T03:21:22.927797Z",
       "bytes": 1282906,

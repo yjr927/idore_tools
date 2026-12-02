@@ -59,17 +59,17 @@
       "stage": "review",
       "message": "Matthew 成片、英文文案和标签已保存，等待审核。",
       "error_code": "",
-      "updated_at": "2026-12-02T03:21:23.065735Z",
-      "revision": "c6c55b95b6b0ee10f45bc3ea29adb746f2f1ab61308c970de823c4dd6b4c16ee",
+      "updated_at": "2026-12-02T03:32:12.402044Z",
+      "revision": "59c104b3dc6018348d8f94bfcbf7b97cf28d355b929df9a6c32c437c23bc4523",
       "agent_plan": {
         "title": "Matthew",
         "hook": "Hands up—Matthew’s got the move.",
-        "caption": "Matthew keeps it clean and steady with this faceless clay dance remake. Just a tight rhythm, clear hand work, and the full body groove.",
+        "caption": "Matthew has the hand moves. Can you keep up?",
         "hashtags": [
           "#Matthew",
           "#VirtualIdol",
-          "#ClayDance",
-          "#FacelessDance"
+          "#HandDance",
+          "#AIDance"
         ],
         "shots": [
           {
@@ -108,33 +108,33 @@
           "action": "4-6s: complete the final hand gesture in the same order and rhythm, ending with the hands still clearly in frame."
         }
       ],
-      "caption": "Matthew keeps it clean and steady with this faceless clay dance remake. Just a tight rhythm, clear hand work, and the full body groove.",
+      "caption": "Matthew has the hand moves. Can you keep up?",
       "hashtags": [
         {
           "tag": "#Matthew",
           "category": "brand",
-          "reason": "Matches the supplied character and planned hand-gesture video.",
+          "reason": "Describes Matthew and the hand-gesture performance.",
           "source_url": null,
           "observed_at": null
         },
         {
           "tag": "#VirtualIdol",
           "category": "content",
-          "reason": "Matches the supplied character and planned hand-gesture video.",
+          "reason": "Describes Matthew and the hand-gesture performance.",
           "source_url": null,
           "observed_at": null
         },
         {
-          "tag": "#ClayDance",
+          "tag": "#HandDance",
           "category": "content",
-          "reason": "Matches the supplied character and planned hand-gesture video.",
+          "reason": "Describes Matthew and the hand-gesture performance.",
           "source_url": null,
           "observed_at": null
         },
         {
-          "tag": "#FacelessDance",
+          "tag": "#AIDance",
           "category": "content",
-          "reason": "Matches the supplied character and planned hand-gesture video.",
+          "reason": "Describes Matthew and the hand-gesture performance.",
           "source_url": null,
           "observed_at": null
         }
