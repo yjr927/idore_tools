@@ -72,10 +72,10 @@
       "plan_reserved_at": "2026-12-02T03:17:23.568258Z",
       "status": "pending_review",
       "stage": "review",
-      "message": "Matthew 成片、英文文案和标签已保存，等待审核。",
+      "message": "Matthew 无字幕成片已恢复，文案和标签单独保留，等待重新审核。",
       "error_code": "",
-      "updated_at": "2026-12-02T03:32:12.402044Z",
-      "revision": "59c104b3dc6018348d8f94bfcbf7b97cf28d355b929df9a6c32c437c23bc4523",
+      "updated_at": "2026-12-02T15:54:07.582577Z",
+      "revision": "9f46ff854bf0837d8c99ecbaa0291a69f14719b42426343bfd9d9da65db791dd",
       "agent_plan": {
         "title": "Matthew",
         "hook": "Hands up—Matthew’s got the move.",
@@ -89,17 +89,17 @@
         "shots": [
           {
             "framing": "wide",
-            "overlay": "Hands up—Matthew starts calm.",
+            "overlay": "",
             "action": "0-2s: keep the opening stance and hand position visible, with a wide full-body framing and steady rhythm."
           },
           {
             "framing": "medium",
-            "overlay": "Clean rhythm. Same flow.",
+            "overlay": "",
             "action": "2-4s: continue the same hand-led dance sequence, preserving the exact body timing and visible hands in a medium-wide crop."
           },
           {
             "framing": "wide",
-            "overlay": "Finish on the gesture.",
+            "overlay": "",
             "action": "4-6s: complete the final hand gesture in the same order and rhythm, ending with the hands still clearly in frame."
           }
         ]
@@ -109,17 +109,17 @@
       "shots": [
         {
           "framing": "wide",
-          "overlay": "Hands up—Matthew starts calm.",
+          "overlay": "",
           "action": "0-2s: keep the opening stance and hand position visible, with a wide full-body framing and steady rhythm."
         },
         {
           "framing": "medium",
-          "overlay": "Clean rhythm. Same flow.",
+          "overlay": "",
           "action": "2-4s: continue the same hand-led dance sequence, preserving the exact body timing and visible hands in a medium-wide crop."
         },
         {
           "framing": "wide",
-          "overlay": "Finish on the gesture.",
+          "overlay": "",
           "action": "4-6s: complete the final hand gesture in the same order and rhythm, ending with the hands still clearly in frame."
         }
       ],
@@ -156,10 +156,36 @@
       ],
       "submission_reserved": true,
       "remote_id": "gen-vid-1796181452-H8bDeWTrKIaz65GVtwXH",
-      "video_path": "generated/video-ad14d69a54d6f8eba3606066.mp4",
-      "poster_path": "generated/video-ad14d69a54d6f8eba3606066.jpg",
-      "sha256": "ad14d69a54d6f8eba360606645bca6688565277ce8212cd35113b246359e8753",
-      "generated_at": "2026-12-02T03:21:22.927797Z"
+      "video_path": "generated/video-514808d799ec3299668b8579.mp4",
+      "poster_path": "generated/video-514808d799ec3299668b8579.jpg",
+      "sha256": "514808d799ec3299668b857914ef55af0e70033b8875b7b028294706faf08ab0",
+      "generated_at": "2026-12-02T03:21:22.927797Z",
+      "previous_versions": [
+        {
+          "video_path": "generated/video-ad14d69a54d6f8eba3606066.mp4",
+          "poster_path": "generated/video-ad14d69a54d6f8eba3606066.jpg",
+          "sha256": "ad14d69a54d6f8eba360606645bca6688565277ce8212cd35113b246359e8753",
+          "approval": {
+            "status": "pending"
+          },
+          "revision": "59c104b3dc6018348d8f94bfcbf7b97cf28d355b929df9a6c32c437c23bc4523",
+          "id": "video-ad14d69a54d6f8eba3606066",
+          "superseded_at": "2026-12-02T15:54:07.423644Z"
+        }
+      ],
+      "subtitles": false,
+      "text_overlay": false,
+      "revised_at": "2026-12-02T15:54:07.423644Z",
+      "subtitle_recovery": {
+        "request_id": "matthew-no-subtitles-20261202",
+        "remote_id": "gen-vid-1796181452-H8bDeWTrKIaz65GVtwXH",
+        "source_film_id": "video-ad14d69a54d6f8eba3606066",
+        "source_sha256": "ad14d69a54d6f8eba360606645bca6688565277ce8212cd35113b246359e8753",
+        "original_sha256": "ace2da9483328636b669d10eaba2b24279a6febb3555478344b7bbcd84de618d",
+        "revised_at": "2026-12-02T15:54:07.423644Z",
+        "workflow_url": "https://github.com/yjr927/idore_tools/actions/runs/46918518706",
+        "generation_submitted": false
+      }
     },
     {
       "id": "agent-2026-12-01-morning",
@@ -1162,5 +1188,5 @@
     ],
     "duo_generation_status": "waiting_motion_support"
   },
-  "updated_at": "2026-12-02T14:07:11.925939Z"
+  "updated_at": "2026-12-02T15:54:07.583149Z"
 }
