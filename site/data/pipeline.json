@@ -14,10 +14,10 @@
       "approval": {
         "status": "pending"
       },
-      "status": "plan_ready",
-      "stage": "planning",
+      "status": "preparing_motion",
+      "stage": "motion",
       "error_code": "",
-      "message": "OpenAI 分镜、素材及文案已保存。",
+      "message": "正在读取原片并提取身体与手指动作。",
       "source_url": "https://www.tiktok.com/@shob777/video/7708009813573209351",
       "source_title": "ILLIT 单人西装舞：扶腰侧摆、抬膝与脸侧手势",
       "source_snapshot": {
@@ -117,8 +117,8 @@
           "likes": "332.2K"
         }
       },
-      "updated_at": "2026-12-02T23:45:51.715204Z",
-      "revision": "26bb55a7155359d81c7977bb044d1ec85ca9150b37ee674568504dbb2563343e",
+      "updated_at": "2026-12-02T23:45:53.381157Z",
+      "revision": "8d6656b5deb0612d391e3b999568c7a1b84bef2df2ba91f6433d86115fb81af7",
       "source_scan_count": 1,
       "eligible_trend_count": 1,
       "planner_hold_reason": "The approved identity photo is styles_ready=false, but this trend requires the documented suit outfit and no transformation support is available in the supplied image set.",
@@ -238,7 +238,18 @@
           "#SideSway",
           "#KneeLift"
         ]
-      }
+      },
+      "motion_binding": [
+        "tiktok-7708009813573209351",
+        "https://www.tiktok.com/@shob777/video/7708009813573209351",
+        "material-1c7c4c0ab1c82e5b44bd8b6d",
+        "548abd02a742d94571702a9573179eacd83b2f220f84f5dd68db7c39f98c12b1"
+      ],
+      "character_image": "https://raw.githubusercontent.com/yjr927/idore_tools/d5045edb45a86ad43e42b22687a57e4d543de929/material-archive/2026-11-30/Matthew/%E5%9B%BE%E7%89%87/117_%E5%85%A8%E8%BA%AB%E7%AB%8B%E7%BB%98_0000_040c5dd0-5917-4ece-a2e6-881d186f726f.png",
+      "original_watched": true,
+      "kind": "hands",
+      "transformation": "none",
+      "motion_summary": "实际播放26秒原片并检查开场、中后段：确切1名可见表演者，背景未见其他人物，夜间楼宇前固定低机位全身构图。前6秒分腿站立、双手扶腰，左右移重心屈膝并偏头；后段抬膝配单臂上举、手靠下巴/脸侧、另一臂向侧展开，随后侧踢与向前伸手。黑外套、白衬衫、蓝领带、灰西裤和黑鞋保持一致，未见妆容/换装转场。按西装衬衫领带的男生角色造型用途分组male，可编辑选角Matthew；不是对原人物真实性别的判断。页面@ILLIT及#youreunderarrest和实播动作支持K-pop主题。页面11-14，扩展至30天窗口，不宣称本周首创或美国热榜。"
     },
     {
       "id": "agent-2026-12-02-afternoon",
@@ -1849,7 +1860,7 @@
     ],
     "duo_generation_status": "enabled"
   },
-  "updated_at": "2026-12-02T23:45:51.715279Z",
+  "updated_at": "2026-12-02T23:45:53.381221Z",
   "source_queue": [
     {
       "id": "source-7712632646970494222",
