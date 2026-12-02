@@ -1610,7 +1610,7 @@
     ],
     "duo_generation_status": "enabled"
   },
-  "updated_at": "2026-12-02T23:38:31.721527Z",
+  "updated_at": "2026-12-02T23:38:33.488499Z",
   "source_queue": [
     {
       "id": "source-7712632646970494222",
@@ -1877,9 +1877,9 @@
       "first_collected_at": "2026-12-02T16:02:58.765000+00:00",
       "last_source_observed_at": "2026-12-02T16:02:58.765000+00:00",
       "created_at": "2026-12-02T23:38:31.721111Z",
-      "updated_at": "2026-12-02T23:38:31.721111Z",
-      "status": "queued",
-      "message": "原片已进入制作队列。",
+      "updated_at": "2026-12-02T23:38:33.488486Z",
+      "status": "processing",
+      "message": "正在处理这条原片。",
       "error_code": ""
     },
     {
