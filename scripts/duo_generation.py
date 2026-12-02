@@ -34,6 +34,14 @@ CAST = [('Matthew', 'material-1c7c4c0ab1c82e5b44bd8b6d',
          '548abd02a742d94571702a9573179eacd83b2f220f84f5dd68db7c39f98c12b1'),
         ('Lumen', 'material-0dc4fc36af9a8958048a479b',
          '4ec0fb376d177ea1de4126d5f07fffbe221244f7d86cf76a8e645a09b510b1a2')]
+ARCHIVE_FIELDS = ('title', 'character', 'material_group', 'cast_type', 'participant_count', 'generation_method',
+    'sequence_slot', 'source_id', 'source_url', 'source_title', 'source_transformation', 'source_material_group',
+    'trend_id', 'trend_verified', 'source_peers', 'peer_count', 'source_roles', 'source_photo_ids',
+    'source_photo_sha256', 'clay_path', 'clay_sha256', 'clay_quality', 'identity_mapping',
+    'planner', 'planner_provider', 'planner_model', 'execution_host', 'caption', 'caption_basis',
+    'hook', 'subtitles', 'text_overlay')
+BINDING_FIELDS = ('generation_method', 'sequence_slot', 'source_id', 'source_url', 'source_photo_ids',
+                  'source_photo_sha256', 'clay_sha256', 'model', 'planner_model', 'identity_mapping')
 
 
 def require(condition, code, message):
@@ -54,6 +62,89 @@ def media(path, expected=None):
     require(expected is None or hashlib.sha256(raw).hexdigest() == expected,
             'media_integrity_failed', '媒体文件校验值不一致。')
     return raw
+
+
+def archive_binding_hash(row):
+    value = {'request_id': row['id'], 'remote_id': row.get('remote_id'),
+             'duo_binding': row.get('duo_binding'), **{k: row.get(k) for k in BINDING_FIELDS}}
+    return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+
+
+def same_archived_request(film, row):
+    return (isinstance(film, dict) and film.get('kind') == 'character'
+        and not film.get('hidden') and not film.get('superseded_by')
+        and all(row.get(k) is not None and film.get(k) == row[k] for k in BINDING_FIELDS)
+        and film.get('source_roles') == ['Matthew', 'Lumen'] and film.get('participant_count') == 2
+        and film.get('duo_request_id', row['id']) == row['id']
+        and film.get('duo_binding_sha256', archive_binding_hash(row)) == archive_binding_hash(row))
+
+
+def verified_archived_film(site, film):
+    sha = film.get('sha256', '')
+    require(isinstance(sha, str) and re.fullmatch(r'[a-f0-9]{64}', sha),
+            'media_integrity_failed', '已归档双人成片的校验值无效。')
+    expected = 'generated/video-' + sha[:24]
+    require(film.get('video_path') == expected + '.mp4' and film.get('poster_path') == expected + '.jpg',
+            'media_integrity_failed', '已归档双人成片的路径不一致。')
+    content = media(site / film['video_path'], sha)
+    require(content[4:8] == b'ftyp', 'media_integrity_failed', '已归档双人成片不是有效视频。')
+    poster = site / film['poster_path']
+    require(poster.is_file() and not poster.is_symlink() and not poster.parent.is_symlink()
+            and 1 <= poster.stat().st_size <= 2 * 1024 * 1024,
+            'media_integrity_failed', '已归档双人成片的封面缺失或无效。')
+    return content
+
+
+def attach_archived_film(document, row, film, site, save):
+    verified_archived_film(site, film)
+    plan = validate_plan({k: film[k] for k in ('caption', 'hashtags', 'hook')})
+    row.update(video_path=film['video_path'], poster_path=film['poster_path'], sha256=film['sha256'],
+        generated_at=film.get('generated_at') or film.get('created_at'), caption=plan['caption'], hook=plan['hook'],
+        hashtags=[{'tag': tag, 'category': 'brand' if tag.lower() in ('#matthew', '#lumen') else 'content',
+                   'reason': 'Matches the archived character duet.', 'source_url': None, 'observed_at': None}
+                  for tag in plan['hashtags']], approval={'status': 'pending'})
+    update(document, row, save, 'pending_review', 'review', 'Matthew 与 Lumen 双人无字幕成片已保存，等待审核。')
+    return row
+
+
+def matches_archive_claim(row, sha):
+    claim = row.get('archive_claim')
+    return (isinstance(claim, dict) and claim.get('sha256') == sha
+            and claim.get('binding_sha256') == archive_binding_hash(row)
+            and isinstance(claim.get('run_id'), str) and claim['run_id'].isdigit()
+            and isinstance(claim.get('generated_at'), str) and bool(claim['generated_at']))
+
+
+def archive_claimed_media(site, content, model, run, archiver, row, *, prior_claim):
+    """Rebuild only this request's hash-verified unindexed files after interruption."""
+    sha = hashlib.sha256(content).hexdigest()
+    video = site / 'generated' / ('video-' + sha[:24] + '.mp4')
+    poster = video.with_suffix('.jpg')
+    existing = [p for p in (video, poster) if p.exists() or p.is_symlink()]
+    if not existing:
+        return archiver(site, [(content, model)], run, REPOSITORY)
+    require(prior_claim and matches_archive_claim(row, sha) and video in existing,
+            'duplicate_video', '发现未归属本任务的归档文件，未覆盖。')
+    media(video, sha)
+    require(all(p.is_file() and not p.is_symlink() and not p.parent.is_symlink() for p in existing)
+            and (poster not in existing or poster.stat().st_size <= 2 * 1024 * 1024),
+            'media_integrity_failed', '本任务中断留下的归档文件无法安全恢复。')
+    # The shared archiver refuses any existing filename. Back up this claim's
+    # exact files, then rebuild; failures restore them before checkpointing.
+    with tempfile.TemporaryDirectory(prefix='idore-duo-archive-backup-') as temporary:
+        backups = []
+        for path in existing:
+            backup = Path(temporary) / path.name
+            shutil.copy2(path, backup)
+            backups.append((path, backup))
+        try:
+            for path, _ in backups:
+                path.unlink()
+            return archiver(site, [(content, model)], run, REPOSITORY)
+        except Exception:
+            for path, backup in backups:
+                shutil.copy2(backup, path)
+            raise
 
 
 def validate_inputs(source, cast, site, *, recovering=False):
@@ -77,7 +168,8 @@ def prepare_clay(source, scratch):
     """Original pixels remain private; only the measured clay is published."""
     from scripts.resolve_tiktok_reference import resolve_tiktok_reference
     from scripts.prepare_motion_source import download_reference
-    from scripts.extract_duo_motion_pose import extract_duo_motion, write_motion
+    from scripts.extract_duo_motion_pose import write_motion
+    from scripts.duo_motion_windows import select_duo_window
     from scripts.render_duo_motion_clay import load_duo_motion
     resolved = resolve_tiktok_reference(source['url'])
     require(str(resolved.video_id) == source['id'].removeprefix('tiktok-'),
@@ -85,7 +177,7 @@ def prepare_clay(source, scratch):
     original = scratch / 'private-original.mp4'
     download_reference(resolved.url, original)
     pose = scratch / 'duo-motion.json'
-    write_motion(pose, extract_duo_motion(original, scratch / 'pose-models'))
+    write_motion(pose, select_duo_window(original, scratch / 'pose-models'))
     motion = load_duo_motion(pose)  # Recheck independent tracks and identity/coverage gates.
     frames, packed = scratch / 'duo-frames', scratch / 'packed'
     for command, timeout in [
@@ -114,7 +206,12 @@ def publish_clay(document, row, source, scratch, site, save, preparer):
         return path
     require(not row.get('remote_id') and not row.get('submission_reserved') and not row.get('plan_reserved_at'),
             'clay_integrity_failed', '已有付费任务缺少对应白模，不能换动作重试。')
-    update(document, row, save, 'preparing_motion', 'motion', '正在读取双人原片并分别跟踪两人的动作。')
+    from scripts.duo_motion_windows import MOTION_REVISION
+    if row.get('status') == 'needs_attention':
+        row.setdefault('motion_retry_history', []).append({k: row.get(k) for k in
+            ('error_code', 'message', 'updated_at', 'motion_revision', 'motion_diagnostics')})
+    row['motion_revision'] = MOTION_REVISION
+    update(document, row, save, 'preparing_motion', 'motion', '正在从原片中寻找两人清晰可见的连续动作，并分别提取白模。')
     path, motion = preparer(source, scratch)
     pose = scratch / 'verified-duo-motion.json'
     write_motion(pose, motion)
@@ -286,6 +383,14 @@ def produce_duo(document, source, cast, site, run_id, save, slot, *, planner=Non
             identity_mapping={'left_start': 'Matthew', 'right_start': 'Lumen'})
         require(not row.get('submission_reserved') or row.get('remote_id'), 'submission_uncertain',
                 '上次双人提交结果不确定，不能自动重试。')
+        # An archive checkpoint may have finished before the queue checkpoint.
+        # Attach that exact immutable result without even querying the provider.
+        if row.get('remote_id'):
+            archived = [f for f in read(site / 'data/creations.json', {'items': []})['items']
+                        if same_archived_request(f, row)]
+            require(len(archived) <= 1, 'duplicate_video', '同一双人任务存在多条归档结果，需先核对。')
+            if archived:
+                return attach_archived_film(document, row, archived[0], site, save)
         with tempfile.TemporaryDirectory(prefix='idore-duo-') as temporary:
             scratch = Path(temporary)
             clay = publish_clay(document, row, source, scratch, site, save, motion_preparer or prepare_clay)
@@ -314,28 +419,51 @@ def produce_duo(document, source, cast, site, run_id, save, slot, *, planner=Non
             require(content[4:8] == b'ftyp', 'invalid_video', '双人成片不是可用视频。')
         sha, stamp = hashlib.sha256(content).hexdigest(), now()
         manifest = site / 'data/creations.json'
-        require(not any(f.get('sha256') == sha for f in read(manifest, {'items': []})['items']),
-                'duplicate_video', '相同成片已经归档，未覆盖其他作品。')
-        (archiver or merge)(site, [(content, model)], {'id': run_id, 'updated_at': stamp}, REPOSITORY)
+        existing = [f for f in read(manifest, {'items': []})['items'] if f.get('sha256') == sha]
+        prior_claim = matches_archive_claim(row, sha)
+        if existing:
+            require(len(existing) == 1, 'duplicate_video', '相同成片存在重复归档，未覆盖。')
+            film = existing[0]
+            if same_archived_request(film, row):
+                return attach_archived_film(document, row, film, site, save)
+            claim = row.get('archive_claim') or {}
+            require(prior_claim and film.get('kind') == 'character' and film.get('model') == model
+                    and not any(k in film for k in ('generation_method', 'source_id', 'sequence_slot', 'duo_request_id'))
+                    and film.get('workflow_url') == 'https://github.com/' + REPOSITORY + '/actions/runs/' + claim['run_id'],
+                    'duplicate_video', '相同成片已经归档到其他任务，未覆盖。')
+            verified_archived_film(site, film)
+            stamp = claim['generated_at']
+        else:
+            if not prior_claim:
+                stem = site / 'generated' / ('video-' + sha[:24])
+                require(not any(stem.with_suffix(ext).exists() or stem.with_suffix(ext).is_symlink() for ext in ('.mp4', '.jpg')),
+                        'duplicate_video', '发现未归属本任务的归档文件，未覆盖。')
+                row['archive_claim'] = {'sha256': sha, 'binding_sha256': archive_binding_hash(row),
+                                        'run_id': str(run_id), 'generated_at': stamp}
+                save(document)  # Durable ownership before the first archive write.
+            else:
+                stamp = row['archive_claim']['generated_at']
+            archive_claimed_media(site, content, model,
+                {'id': row['archive_claim']['run_id'], 'updated_at': stamp}, archiver or merge, row, prior_claim=prior_claim)
         gallery = read(manifest)
         film = next(f for f in gallery['items'] if f['sha256'] == sha)
-        fields = ('title', 'character', 'material_group', 'cast_type', 'participant_count', 'generation_method',
-            'sequence_slot', 'source_id', 'source_url', 'source_title', 'source_transformation', 'source_material_group',
-            'trend_id', 'trend_verified', 'source_peers', 'peer_count', 'source_roles', 'source_photo_ids',
-            'source_photo_sha256', 'clay_path', 'clay_sha256', 'clay_quality', 'identity_mapping',
-            'planner', 'planner_provider', 'planner_model', 'execution_host', 'caption', 'caption_basis',
-            'hook', 'subtitles', 'text_overlay')
-        film.update({k: row[k] for k in fields}, hashtags=plan['hashtags'], bytes=len(content),
-                    generated_at=stamp, timestamp_basis='generation_completed')
+        film.update({k: row[k] for k in ARCHIVE_FIELDS}, hashtags=plan['hashtags'], bytes=len(content),
+                    generated_at=stamp, timestamp_basis='generation_completed',
+                    duo_request_id=row['id'], duo_binding_sha256=archive_binding_hash(row))
         manifest.write_text(json.dumps(gallery, ensure_ascii=False, indent=2) + '\n')
         row.update(video_path=film['video_path'], poster_path=film['poster_path'], sha256=sha,
                    generated_at=stamp, approval={'status': 'pending'})
         update(document, row, save, 'pending_review', 'review', 'Matthew 与 Lumen 双人无字幕成片已保存，等待审核。')
         return row
     except Exception as exc:
+        from scripts.extract_motion_pose import ExtractionError
+        if isinstance(exc, ExtractionError):
+            row['motion_diagnostics'] = exc.quality
         row.update(status='needs_attention', stage=row.get('stage', 'preflight'),
                    error_code=getattr(exc, 'code', None) or getattr(exc, 'reason', None) or 'duo_failed',
                    message=exc.message if isinstance(exc, PipelineError) else '双人制作未通过检查，已保存进度，未自动重复付费。')
+        if row['error_code'] in ('duo_performer_tracking_lost', 'duo_no_clear_window', 'body_tracking_insufficient'):
+            row['message'] = '原片未找到两人都能稳定跟踪的连续 6 秒；请用两人少遮挡、完整入镜的双人舞。尚未提交付费视频生成。'
         touch(row)
         save(document)
         raise

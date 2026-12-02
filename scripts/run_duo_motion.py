@@ -2,6 +2,7 @@
 from scripts.generation_policy import duo_cast, load_generation_policy
 from scripts.pipeline_state import PipelineError
 from scripts.trend_quality import eligible_trend, participant_count
+from scripts.duo_motion_windows import MOTION_REVISION, RETRYABLE
 
 METHOD = 'duo_motion'
 ACTIVE = {'agent_planning', 'plan_ready', 'preparing_motion', 'rendering_clay',
@@ -20,7 +21,10 @@ def duo_sources(discovery, films, rows):
 
 def pending_duo(document):
     return next((r for r in document.get('items', []) if r.get('generation_method') == METHOD
-                 and not r.get('video_path') and r.get('status') in ACTIVE), None)
+                 and not r.get('video_path') and (r.get('status') in ACTIVE or
+                     r.get('status') == 'needs_attention' and r.get('error_code') in RETRYABLE
+                     and r.get('motion_revision') != MOTION_REVISION
+                     and not any(r.get(k) for k in ('remote_id', 'submission_reserved', 'plan_reserved_at', 'agent_plan')))), None)
 
 
 def has_duo_inputs(document, catalog, discovery, site, films, at):

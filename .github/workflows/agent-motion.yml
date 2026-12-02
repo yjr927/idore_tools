@@ -5,6 +5,7 @@ on:
     paths:
       - 'scripts/run_agent_motion.py'
       - 'scripts/run_duo_motion.py'
+      - 'scripts/duo_motion_windows.py'
       - 'scripts/duo_generation.py'
       - 'scripts/extract_duo_motion_pose.py'
       - 'scripts/render_duo_motion_clay.py'

@@ -44,6 +44,15 @@ class DuoTracker:
         self.missing_frames = []
         self.ambiguous_frames = []
         self.initial_frame = None
+        self.last_diagnostics = {}
+
+    def diagnostics(self):
+        """Bounded numerical quality metadata; never pixels, URLs or faces."""
+        return {**self.last_diagnostics, 'initial_assignment_frame': self.initial_frame,
+                'last_assigned_frame': self.last_index, 'consecutive_missing_frames': self.gap,
+                'missing_frames': list(self.missing_frames[-FRAME_COUNT:]),
+                'ambiguous_frames': list(self.ambiguous_frames[-FRAME_COUNT:]),
+                'identity_switches_allowed': False}
 
     def _missing(self, index, reason):
         self.gap += 1
@@ -51,17 +60,21 @@ class DuoTracker:
         if reason == 'duo_identity_ambiguous':
             self.ambiguous_frames.append(index)
         if reason in ('duo_identity_ambiguous', 'duo_initial_sides_ambiguous') or self.gap > MAX_IDENTITY_GAP:
-            raise ExtractionError(reason, {'missing_frames': self.missing_frames,
-                'ambiguous_frames': self.ambiguous_frames, 'identity_switches_allowed': False})
+            raise ExtractionError(reason, self.diagnostics())
         return None
 
     def step(self, detected, index):
         detected = list(detected)
-        if len(detected) > 2:
-            raise ExtractionError('duo_extra_performer_detected')
         bodies = [body for body in detected if center(body) is not None
                   and sum(name in body for name in CORE_JOINTS) >= 4]
+        self.last_diagnostics = {'frame_index': index, 'detected_pose_count': len(detected),
+            'usable_body_count': len(bodies),
+            'core_joint_counts': [sum(name in body for name in CORE_JOINTS) for body in detected[:3]],
+            'both_shoulders_present': [center(body) is not None for body in detected[:3]]}
+        if len(detected) > 2:
+            raise ExtractionError('duo_extra_performer_detected', self.diagnostics())
         if len(bodies) != 2:
+            self.last_diagnostics['failure_stage'] = 'usable_body_count'
             return self._missing(index, 'duo_performer_tracking_lost')
         centers = [center(body) for body in bodies]
         if _distance(*centers) < .025:
@@ -94,6 +107,7 @@ class DuoTracker:
                     choices.append((cost, order))
             choices.sort()
             if not choices:
+                self.last_diagnostics['failure_stage'] = 'association_distance'
                 return self._missing(index, 'duo_performer_tracking_lost')
             if len(choices) > 1 and choices[1][0] - choices[0][0] < MIN_IDENTITY_MARGIN:
                 return self._missing(index, 'duo_identity_ambiguous')
@@ -204,7 +218,11 @@ def finalize_duo_motion(raw_tracks, tracker, *, source_fps, ambiguous_hand_frame
             'depth': 'independent_monocular_estimates_not_shared_metric_3d'}}
 
 
-def extract_duo_motion(input_path, model_dir):
+def extract_duo_motion(input_path, model_dir, start_seconds=0):
+    # Internal callers choose a bounded continuous source window. Never pad,
+    # splice separate moments or use approximate keyframe seeking to fill it.
+    if not _finite(start_seconds) or not 0 <= start_seconds <= 600:
+        raise ExtractionError('invalid_start_seconds')
     source = Path(input_path)
     if not source.is_file() or not 28 <= source.stat().st_size <= 200_000_000:
         raise ExtractionError('invalid_local_input')
@@ -218,12 +236,15 @@ def extract_duo_motion(input_path, model_dir):
         raise ExtractionError('required_cpu_dependencies_missing') from None
     models = ensure_models(model_dir)
     capture = cv2.VideoCapture(str(source))
+    tracker, source_fps, start_frame = None, None, None
+    source_index, index = -1, None
     try:
         if not capture.isOpened():
             raise ExtractionError('local_video_decode_failed')
         source_fps = capture.get(cv2.CAP_PROP_FPS)
         if not _finite(source_fps) or not 1 <= source_fps <= 240:
             raise ExtractionError('unsupported_source_fps')
+        start_frame = round(start_seconds * source_fps)
         vision, base = mp.tasks.vision, mp.tasks.BaseOptions
         pose_options = vision.PoseLandmarkerOptions(base_options=base(
             model_asset_path=str(models['pose_landmarker_full.task']), delegate=base.Delegate.CPU),
@@ -236,10 +257,10 @@ def extract_duo_motion(input_path, model_dir):
             running_mode=vision.RunningMode.VIDEO, num_hands=4,
             min_hand_detection_confidence=.5, min_hand_presence_confidence=.5, min_tracking_confidence=.5)
         tracker, raw, ambiguous_hands = DuoTracker(), [[], []], 0
-        source_index, frame = -1, None
+        frame = None
         with vision.PoseLandmarker.create_from_options(pose_options) as pose, vision.HandLandmarker.create_from_options(hand_options) as hands:
             for index in range(FRAME_COUNT):
-                wanted = round(index / FPS * source_fps)
+                wanted = start_frame + round(index / FPS * source_fps)
                 while source_index < wanted:
                     success, frame = capture.read()
                     if not success:
@@ -265,7 +286,22 @@ def extract_duo_motion(input_path, model_dir):
                 ambiguous_hands += int(unsure)
                 for track, body, hand in zip(raw, ordered, assigned):
                     track.append({'body': body, 'hands': hand})
-        return finalize_duo_motion(raw, tracker, source_fps=source_fps, ambiguous_hand_frames=ambiguous_hands)
+        result = finalize_duo_motion(raw, tracker, source_fps=source_fps, ambiguous_hand_frames=ambiguous_hands)
+        result['quality'].update(requested_start_seconds=float(start_seconds),
+            source_start_seconds=round(start_frame / source_fps, 6), source_start_frame=start_frame,
+            source_end_frame=source_index, window_duration_seconds=DURATION)
+        return result
+    except ExtractionError as exc:
+        quality = dict(exc.quality) if isinstance(exc.quality, dict) else {}
+        if tracker is not None:
+            quality.update(tracker.diagnostics())
+        quality.update(requested_start_seconds=float(start_seconds), window_duration_seconds=DURATION,
+                       frame_index=index, source_frame_index=source_index)
+        if start_frame is not None:
+            quality.update(source_start_frame=start_frame, source_fps=float(source_fps),
+                           source_start_seconds=round(start_frame / source_fps, 6))
+        exc.quality = quality
+        raise
     finally:
         capture.release()
 
@@ -275,11 +311,12 @@ def main(argv=None):
     parser.add_argument('--input', required=True)
     parser.add_argument('--output', required=True)
     parser.add_argument('--model-dir', required=True)
+    parser.add_argument('--start-seconds', type=float, default=0)
     args = parser.parse_args(argv)
     try:
         if Path(args.input).resolve() == Path(args.output).resolve():
             raise ExtractionError('input_output_must_differ')
-        motion = extract_duo_motion(args.input, args.model_dir)
+        motion = extract_duo_motion(args.input, args.model_dir, start_seconds=args.start_seconds)
         write_motion(args.output, motion)
         print(json.dumps({'status': 'completed', 'performer_count': 2, 'frames': FRAME_COUNT,
                           'fps': FPS, 'duration': DURATION, 'quality': motion['quality']}))

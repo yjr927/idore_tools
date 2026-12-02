@@ -108,9 +108,11 @@ class DuoGenerationTests(unittest.TestCase):
         sha = hashlib.sha256(raw).hexdigest()
         path = 'generated/video-' + sha[:24] + '.mp4'
         (site / path).write_bytes(raw)
+        (site / (path[:-4] + '.jpg')).write_bytes(b'fixture poster')
         (site / 'data/creations.json').write_text(json.dumps({'schema_version': 1, 'items': [
             {'id': 'video-' + sha[:24], 'sha256': sha, 'video_path': path, 'poster_path': path[:-4] + '.jpg',
-             'kind': 'character', 'model': model}]}))
+             'kind': 'character', 'model': model, 'created_at': run['updated_at'],
+             'workflow_url': 'https://github.com/' + repository + '/actions/runs/' + str(run['id'])}]}))
 
     def produce(self, **kwargs):
         options = {'planner': self.plan, 'motion_preparer': self.prepare, 'video_renderer': self.render,
@@ -149,6 +151,125 @@ class DuoGenerationTests(unittest.TestCase):
         self.assertEqual(self.calls['plan'], 0)
         self.assertEqual(self.calls['submit'], 0)
         self.assertNotIn('clay_reference_url', self.document['items'][0])
+
+    def test_archived_exact_request_reconciles_lost_queue_checkpoint_without_provider(self):
+        complete = copy.deepcopy(self.produce())
+        manifest = self.site / 'data/creations.json'
+        archived_bytes = manifest.read_bytes()
+        self.document = copy.deepcopy(next(saved for saved in reversed(self.saved)
+            if saved['items'][0].get('archive_claim') and not saved['items'][0].get('video_path')))
+        def unexpected(*args):
+            self.fail('An already archived request must not call any production stage again.')
+        result = self.produce(planner=unexpected, motion_preparer=unexpected, video_renderer=unexpected,
+                              editor=unexpected, archiver=unexpected)
+        self.assertEqual(result['status'], 'pending_review')
+        self.assertEqual(result['sha256'], complete['sha256'])
+        self.assertEqual(result['generated_at'], complete['generated_at'])
+        self.assertEqual(result['caption'], PLAN['caption'])
+        self.assertEqual([tag['tag'] for tag in result['hashtags']], PLAN['hashtags'])
+        self.assertEqual(manifest.read_bytes(), archived_bytes)
+        self.assertEqual(self.calls, {'clay': 1, 'plan': 1, 'submit': 1, 'recover': 0})
+
+    def test_same_bytes_from_another_binding_are_never_adopted(self):
+        self.produce()
+        checkpoint = copy.deepcopy(next(saved for saved in reversed(self.saved)
+            if saved['items'][0].get('archive_claim') and not saved['items'][0].get('video_path')))
+        manifest = self.site / 'data/creations.json'
+        original = json.loads(manifest.read_text())
+        film = original['items'][0]
+        video = (self.site / film['video_path']).read_bytes()
+        for field, value in [('sequence_slot', 'other-slot'), ('source_id', 'other-source'),
+                             ('source_photo_sha256', ['0' * 64, '1' * 64]),
+                             ('duo_request_id', 'another-request'), ('duo_binding_sha256', '0' * 64)]:
+            with self.subTest(field=field):
+                changed = copy.deepcopy(original)
+                changed['items'][0][field] = value
+                manifest.write_text(json.dumps(changed))
+                before = manifest.read_bytes()
+                self.document = copy.deepcopy(checkpoint)
+                with self.assertRaises(PipelineError) as caught:
+                    self.produce()
+                self.assertEqual(caught.exception.code, 'duplicate_video')
+                self.assertEqual(manifest.read_bytes(), before)
+                self.assertEqual((self.site / film['video_path']).read_bytes(), video)
+        self.assertEqual(self.calls['submit'], 1)
+        self.assertEqual(self.calls['recover'], 5)
+
+    def test_bare_archive_merge_interruption_completes_owned_metadata(self):
+        def interrupted(*args):
+            self.assertIn('archive_claim', self.saved[-1]['items'][0])
+            self.archive(*args)
+            raise RuntimeError('Queue and richer metadata not yet saved')
+        with self.assertRaises(RuntimeError):
+            self.produce(archiver=interrupted)
+        claim = copy.deepcopy(self.document['items'][0]['archive_claim'])
+        manifest = self.site / 'data/creations.json'
+        bare = json.loads(manifest.read_text())['items'][0]
+        self.assertNotIn('generation_method', bare)
+        def unexpected(*args):
+            self.fail('Owned manifest entry and files already exist; do not archive again.')
+        result = self.produce(archiver=unexpected)
+        film = json.loads(manifest.read_text())['items'][0]
+        self.assertEqual(result['status'], 'pending_review')
+        self.assertEqual(film['source_roles'], ['Matthew', 'Lumen'])
+        self.assertEqual(film['duo_request_id'], result['id'])
+        self.assertEqual(film['generated_at'], claim['generated_at'])
+        self.assertEqual(film['workflow_url'], bare['workflow_url'])
+        self.assertEqual(self.calls, {'clay': 1, 'plan': 1, 'submit': 1, 'recover': 1})
+
+    def test_owned_orphan_media_is_restored_on_failure_then_recovered(self):
+        def interrupted(site, videos, run, repository):
+            raw = videos[0][0]
+            sha = hashlib.sha256(raw).hexdigest()
+            claim = self.saved[-1]['items'][0]['archive_claim']
+            self.assertEqual(claim['sha256'], sha)
+            path = site / 'generated' / ('video-' + sha[:24] + '.mp4')
+            path.write_bytes(raw)
+            path.with_suffix('.jpg').write_bytes(b'old poster')
+            raise RuntimeError('Manifest not yet saved')
+        with self.assertRaises(RuntimeError):
+            self.produce(archiver=interrupted)
+        claim = copy.deepcopy(self.document['items'][0]['archive_claim'])
+        path = self.site / 'generated' / ('video-' + claim['sha256'][:24] + '.mp4')
+        before = path.read_bytes(), path.with_suffix('.jpg').read_bytes()
+        def failed_rebuild(site, videos, run, repository):
+            self.assertFalse(path.exists())
+            self.assertFalse(path.with_suffix('.jpg').exists())
+            path.write_bytes(b'incomplete rebuild')
+            raise RuntimeError('Rebuild interrupted')
+        with self.assertRaises(RuntimeError):
+            self.produce(archiver=failed_rebuild)
+        self.assertEqual((path.read_bytes(), path.with_suffix('.jpg').read_bytes()), before)
+        result = self.produce()
+        self.assertEqual(result['status'], 'pending_review')
+        self.assertEqual(result['sha256'], claim['sha256'])
+        self.assertEqual(result['generated_at'], claim['generated_at'])
+        self.assertEqual(self.calls, {'clay': 1, 'plan': 1, 'submit': 1, 'recover': 2})
+
+    def test_unowned_bare_archive_or_orphan_file_remains_untouched(self):
+        def interrupted(*args):
+            self.archive(*args)
+            raise RuntimeError('After bare archive')
+        with self.assertRaises(RuntimeError):
+            self.produce(archiver=interrupted)
+        self.document['items'][0].pop('archive_claim')
+        checkpoint = copy.deepcopy(self.document)
+        manifest = self.site / 'data/creations.json'
+        bare_bytes = manifest.read_bytes()
+        film = json.loads(bare_bytes)['items'][0]
+        path = self.site / film['video_path']
+        raw = path.read_bytes()
+        for manifest_bytes in (bare_bytes, b'{"schema_version":1,"items":[]}'):
+            with self.subTest(indexed=manifest_bytes == bare_bytes):
+                self.document = copy.deepcopy(checkpoint)
+                manifest.write_bytes(manifest_bytes)
+                with self.assertRaises(PipelineError) as caught:
+                    self.produce()
+                self.assertEqual(caught.exception.code, 'duplicate_video')
+                self.assertEqual(manifest.read_bytes(), manifest_bytes)
+                self.assertEqual(path.read_bytes(), raw)
+                self.assertNotIn('archive_claim', self.document['items'][0])
+        self.assertEqual(self.calls['submit'], 1)
 
     def test_missing_two_person_evidence_or_wrong_cast_stops_before_extraction(self):
         good = copy.deepcopy(self.source)
