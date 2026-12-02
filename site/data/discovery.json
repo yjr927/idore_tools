@@ -2132,6 +2132,25 @@
   ],
   "runs": [
     {
+      "id": "work-tiktok-20261202T164023193Z-virtual-blocked",
+      "run_id": "work-tiktok-20261202T164023193Z-virtual-blocked",
+      "payload_sha256": "e69cc76a5699b3010aad4165aced2d38ad4db44e27d13fdee5fef26bd545694a",
+      "collector": "chatgpt_work",
+      "status": "blocked",
+      "kind": "all",
+      "query": "",
+      "started_at": "2026-12-02T16:40:23.193000+00:00",
+      "finished_at": "2026-12-02T16:40:23.193000+00:00",
+      "observed_at": "2026-12-02T16:40:23.193000+00:00",
+      "found": 0,
+      "added": 0,
+      "message": "纽约12月2日本轮仅尝试剩余虚拟偶像主题；线上账本显示K-pop已用2个名额，未继续收录K-pop。TikTok虚拟偶像双人舞搜索加载后出现人工滑块验证，未完成新主片及两位其他作者原片播放核验，因此本轮0条，不提交搜索结果或将真人片改称虚拟偶像。尚未取得可交接的连续6秒双人清晰动作证据，不宣称程序跟踪、白模或生成成功。已有21条候选、首次采集日期与历史由接收程序保留；本轮不占新增视频名额。需用户在原Work云端页面完成验证；本Work未手动启动制作、付费API或TikTok发送。",
+      "ingestion_status": "imported",
+      "video_snapshots": [],
+      "sources": [],
+      "action_required": "human_verification"
+    },
+    {
       "id": "work-tiktok-20261202T160258Z-solo-duo",
       "run_id": "work-tiktok-20261202T160258Z-solo-duo",
       "payload_sha256": "a97bdedb8eb406d4ce9fcd1ba4b1b69ffd95a1ff2daf802368f13ebc16bb6c84",
@@ -3779,7 +3798,7 @@
       ]
     }
   ],
-  "last_attempt_at": "2026-12-02T16:02:58.765000+00:00",
+  "last_attempt_at": "2026-12-02T16:40:23.193000+00:00",
   "last_success_at": "2026-12-02T16:02:58.765000+00:00",
   "work_imports": {
     "work-tiktok-20261112T013104Z-7704859708200389902": "3f8b1c1e965c6bdb4e2aa62d5664177f4b4188cb0e4652526db2730fb82349c7",
@@ -3795,7 +3814,8 @@
     "work-tiktok-20261123T140240Z-v3": "7d69806cb20f8951910490b0368538e276bb44a7d8ca911e6d4717109aa8956d",
     "work-tiktok-20261124T140209Z-v3": "039ef0cb5de3017fc8925ca02e2827c137edb89e26650061d62c5fbd6ed539a3",
     "work-tiktok-20261202T031114Z-duo": "bb36f0f0602efde83102828ffd698a301b14783827e9dcd46a57d5aa88265df4",
-    "work-tiktok-20261202T160258Z-solo-duo": "a97bdedb8eb406d4ce9fcd1ba4b1b69ffd95a1ff2daf802368f13ebc16bb6c84"
+    "work-tiktok-20261202T160258Z-solo-duo": "a97bdedb8eb406d4ce9fcd1ba4b1b69ffd95a1ff2daf802368f13ebc16bb6c84",
+    "work-tiktok-20261202T164023193Z-virtual-blocked": "e69cc76a5699b3010aad4165aced2d38ad4db44e27d13fdee5fef26bd545694a"
   },
   "material_classification_imports": {
     "2026-11-15T22:22:39.724000+00:00": "8cd3e17433a336f4ee0bcc3b43c3920f593ebf1d3c38b5039ecfc571ac1215ed",
