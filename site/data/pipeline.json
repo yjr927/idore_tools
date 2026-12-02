@@ -123,12 +123,12 @@
         "left_start": "Matthew",
         "right_start": "Lumen"
       },
-      "status": "preparing_motion",
+      "status": "needs_attention",
       "stage": "motion",
-      "message": "正在从原片中寻找两人清晰可见的连续动作，并分别提取白模。",
-      "error_code": "",
-      "updated_at": "2026-12-02T16:52:25.557905Z",
-      "revision": "a41b003c1a394c40a6c1f6b8e7cd1a919645e02a2fdbcaabf82a1bda987d4192",
+      "message": "原片未找到两人都能稳定跟踪的连续 6 秒；请用两人少遮挡、完整入镜的双人舞。尚未提交付费视频生成。",
+      "error_code": "duo_no_clear_window",
+      "updated_at": "2026-12-02T16:52:43.125680Z",
+      "revision": "ae5c25b89a92cef9b376887855fc949ff9253ca7e21f13bb8decbbdc8aba7e27",
       "motion_retry_history": [
         {
           "error_code": "duo_performer_tracking_lost",
@@ -138,7 +138,271 @@
           "motion_diagnostics": null
         }
       ],
-      "motion_revision": "duo-observed-windows-v2"
+      "motion_revision": "duo-observed-windows-v2",
+      "motion_diagnostics": {
+        "windows": [
+          {
+            "start_seconds": 0,
+            "reason": "duo_performer_tracking_lost",
+            "quality": {
+              "frame_index": 15,
+              "detected_pose_count": 1,
+              "usable_body_count": 1,
+              "core_joint_counts": [
+                4
+              ],
+              "both_shoulders_present": [
+                true
+              ],
+              "failure_stage": "usable_body_count",
+              "initial_assignment_frame": 1,
+              "last_assigned_frame": 11,
+              "consecutive_missing_frames": 4,
+              "missing_frames": [
+                0,
+                9,
+                10,
+                12,
+                13,
+                14,
+                15
+              ],
+              "ambiguous_frames": [],
+              "identity_switches_allowed": false,
+              "requested_start_seconds": 0.0,
+              "window_duration_seconds": 6,
+              "pose_image_mode": true,
+              "source_frame_index": 19,
+              "source_start_frame": 0,
+              "source_fps": 30.0,
+              "source_start_seconds": 0.0
+            }
+          },
+          {
+            "start_seconds": 3,
+            "reason": "duo_performer_tracking_lost",
+            "quality": {
+              "frame_index": 3,
+              "detected_pose_count": 1,
+              "usable_body_count": 1,
+              "core_joint_counts": [
+                6
+              ],
+              "both_shoulders_present": [
+                true
+              ],
+              "failure_stage": "usable_body_count",
+              "initial_assignment_frame": null,
+              "last_assigned_frame": null,
+              "consecutive_missing_frames": 4,
+              "missing_frames": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "ambiguous_frames": [],
+              "identity_switches_allowed": false,
+              "requested_start_seconds": 3.0,
+              "window_duration_seconds": 6,
+              "pose_image_mode": true,
+              "source_frame_index": 94,
+              "source_start_frame": 90,
+              "source_fps": 30.0,
+              "source_start_seconds": 3.0
+            }
+          },
+          {
+            "start_seconds": 6,
+            "reason": "duo_performer_tracking_lost",
+            "quality": {
+              "frame_index": 31,
+              "detected_pose_count": 1,
+              "usable_body_count": 1,
+              "core_joint_counts": [
+                6
+              ],
+              "both_shoulders_present": [
+                true
+              ],
+              "failure_stage": "usable_body_count",
+              "initial_assignment_frame": 0,
+              "last_assigned_frame": 27,
+              "consecutive_missing_frames": 4,
+              "missing_frames": [
+                14,
+                17,
+                18,
+                28,
+                29,
+                30,
+                31
+              ],
+              "ambiguous_frames": [],
+              "identity_switches_allowed": false,
+              "requested_start_seconds": 6.0,
+              "window_duration_seconds": 6,
+              "pose_image_mode": true,
+              "source_frame_index": 219,
+              "source_start_frame": 180,
+              "source_fps": 30.0,
+              "source_start_seconds": 6.0
+            }
+          },
+          {
+            "start_seconds": 9,
+            "reason": "duo_performer_tracking_lost",
+            "quality": {
+              "frame_index": 3,
+              "detected_pose_count": 1,
+              "usable_body_count": 1,
+              "core_joint_counts": [
+                6
+              ],
+              "both_shoulders_present": [
+                true
+              ],
+              "failure_stage": "usable_body_count",
+              "initial_assignment_frame": null,
+              "last_assigned_frame": null,
+              "consecutive_missing_frames": 4,
+              "missing_frames": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "ambiguous_frames": [],
+              "identity_switches_allowed": false,
+              "requested_start_seconds": 9.0,
+              "window_duration_seconds": 6,
+              "pose_image_mode": true,
+              "source_frame_index": 274,
+              "source_start_frame": 270,
+              "source_fps": 30.0,
+              "source_start_seconds": 9.0
+            }
+          },
+          {
+            "start_seconds": 12,
+            "reason": "duo_performer_tracking_lost",
+            "quality": {
+              "frame_index": 3,
+              "detected_pose_count": 2,
+              "usable_body_count": 1,
+              "core_joint_counts": [
+                6,
+                3
+              ],
+              "both_shoulders_present": [
+                true,
+                true
+              ],
+              "failure_stage": "usable_body_count",
+              "initial_assignment_frame": null,
+              "last_assigned_frame": null,
+              "consecutive_missing_frames": 4,
+              "missing_frames": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "ambiguous_frames": [],
+              "identity_switches_allowed": false,
+              "requested_start_seconds": 12.0,
+              "window_duration_seconds": 6,
+              "pose_image_mode": true,
+              "source_frame_index": 364,
+              "source_start_frame": 360,
+              "source_fps": 30.0,
+              "source_start_seconds": 12.0
+            }
+          },
+          {
+            "start_seconds": 15,
+            "reason": "duo_performer_tracking_lost",
+            "quality": {
+              "frame_index": 38,
+              "detected_pose_count": 1,
+              "usable_body_count": 1,
+              "core_joint_counts": [
+                6
+              ],
+              "both_shoulders_present": [
+                true
+              ],
+              "failure_stage": "usable_body_count",
+              "initial_assignment_frame": 0,
+              "last_assigned_frame": 34,
+              "consecutive_missing_frames": 4,
+              "missing_frames": [
+                12,
+                15,
+                16,
+                20,
+                21,
+                31,
+                35,
+                36,
+                37,
+                38
+              ],
+              "ambiguous_frames": [],
+              "identity_switches_allowed": false,
+              "requested_start_seconds": 15.0,
+              "window_duration_seconds": 6,
+              "pose_image_mode": true,
+              "source_frame_index": 498,
+              "source_start_frame": 450,
+              "source_fps": 30.0,
+              "source_start_seconds": 15.0
+            }
+          },
+          {
+            "start_seconds": 18,
+            "reason": "duo_performer_tracking_lost",
+            "quality": {
+              "frame_index": 57,
+              "detected_pose_count": 1,
+              "usable_body_count": 1,
+              "core_joint_counts": [
+                4
+              ],
+              "both_shoulders_present": [
+                true
+              ],
+              "failure_stage": "usable_body_count",
+              "initial_assignment_frame": 0,
+              "last_assigned_frame": 53,
+              "consecutive_missing_frames": 4,
+              "missing_frames": [
+                32,
+                35,
+                36,
+                40,
+                41,
+                45,
+                51,
+                54,
+                55,
+                56,
+                57
+              ],
+              "ambiguous_frames": [],
+              "identity_switches_allowed": false,
+              "requested_start_seconds": 18.0,
+              "window_duration_seconds": 6,
+              "pose_image_mode": true,
+              "source_frame_index": 611,
+              "source_start_frame": 540,
+              "source_fps": 30.0,
+              "source_start_seconds": 18.0
+            }
+          }
+        ],
+        "motion_revision": "duo-observed-windows-v2"
+      }
     },
     {
       "id": "agent-2026-12-02-morning",
@@ -1330,5 +1594,5 @@
     ],
     "duo_generation_status": "enabled"
   },
-  "updated_at": "2026-12-02T16:52:25.557951Z"
+  "updated_at": "2026-12-02T16:52:43.125767Z"
 }
