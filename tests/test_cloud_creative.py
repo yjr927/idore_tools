@@ -1,5 +1,6 @@
 from contextlib import redirect_stderr, redirect_stdout
 import copy
+import hashlib
 import importlib.util
 import io
 import json
@@ -8,6 +9,7 @@ from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
+from scripts import generation_policy
 
 
 spec = importlib.util.spec_from_file_location("cloud_creative_runner",
@@ -129,6 +131,14 @@ class CloudCreativeTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.output = Path(self.tmp.name) / "generation-output"
+        self.site = Path(self.tmp.name) / "site"
+        (self.site / "data").mkdir(parents=True)
+        (self.site / "characters").mkdir()
+        (self.site / "characters/matthew.png").write_bytes(PNG)
+        self.matthew_url = "https://raw.githubusercontent.com/yjr927/idore_tools/" + "a" * 40 + "/site/characters/matthew.png"
+        (self.site / "data/characters.json").write_text(json.dumps({"items": [dict(id="matthew", name="全身立绘", character_group="Matthew",
+            enabled=True, auto_match_eligible=True, auto_match_blockers=[], asset_kind="single_character", cast_type="solo",
+            sha256=hashlib.sha256(PNG).hexdigest(), image_url=self.matthew_url)]}))
         self.timeline = []
         self.creative, self.video = FakeCreative(self.timeline), FakeVideo(self.timeline)
 
@@ -140,6 +150,8 @@ class CloudCreativeTests(unittest.TestCase):
             "before_prompt": "private-input-prompt before", "after_prompt": "private-input-prompt after",
             "reference_image_url": REFERENCE, "search_trends": False, "allow_paid": True, "video_model": VIDEO_MODEL}
         inputs.update(settings or {})
+        if inputs["task"] == "full_video" and "reference_image_url" not in (settings or {}):
+            inputs["reference_image_url"] = self.matthew_url
         env = {"CREATIVE_INPUTS": json.dumps(inputs), "CREATIVE_OUTPUT_DIR": str(self.output),
             "OPENAI_API_KEY": "private-openai-key", "OPENAI_IMAGE_MODEL": IMAGE_MODEL, "OPENAI_MODEL": TEXT_MODEL,
             "GITHUB_RUN_ATTEMPT": "1", "GITHUB_RUN_ID": "12345"}
@@ -147,6 +159,7 @@ class CloudCreativeTests(unittest.TestCase):
         stdout, stderr = io.StringIO(), io.StringIO()
         clock_args = {"side_effect": clock} if clock is not None else {"return_value": 0}
         with patch.dict(os.environ, env, clear=True), \
+                patch.object(generation_policy, "SITE", self.site), \
                 patch.object(cloud, "CreativeService", side_effect=self.creative.bind) as creative_constructor, \
                 patch.object(cloud, "VideoService", side_effect=self.video.bind) as video_constructor, \
                 patch.object(cloud.time, "sleep") as sleep, patch.object(cloud.time, "monotonic", **clock_args), \
@@ -287,6 +300,15 @@ class CloudCreativeTests(unittest.TestCase):
         self.creative.available_text = True; self.video.supported = False
         status, _, _, _, _, _ = self.run_cloud({"task": "full_video"}, {"OPENROUTER_API_KEY": "private-openrouter-key"})
         self.assertEqual(status, 1); self.assertFalse(self.creative.calls); self.assertFalse(self.video.calls)
+
+    def test_full_video_rejects_other_identity_before_any_paid_step(self):
+        status, summary, logs, creative, video, _ = self.run_cloud(
+            {"task": "full_video", "reference_image_url": REFERENCE}, {"OPENROUTER_API_KEY": "private-openrouter-key"})
+        self.assertEqual(status, 1)
+        self.assertIn("Matthew", summary["message"])
+        creative.assert_not_called(); video.assert_not_called()
+        self.assertFalse(self.creative.calls); self.assertFalse(self.video.calls)
+        self.assert_safe(summary, logs)
 
     def test_full_pipeline_timeout_keeps_images_and_remote_id_without_caption_or_retry(self):
         self.video.status = "pending"

@@ -53,7 +53,7 @@ class RenderTests(unittest.TestCase):
                    checks={'solo': True, 'fixed_camera': True}, transformation='unknown',
                    motion_summary=NOTES[slot], last_seen_at='2026-11-19T12:00:00Z')
         source = named_source(slot, raw)
-        character = dict(id='role-1', name='Test role', material_group=source['material_group'], enabled=True,
+        character = dict(id='role-1', name='Test role', character_group='Matthew', material_group=source['material_group'], enabled=True,
                          auto_match_eligible=True, cast_type='solo', asset_kind='single_character',
                          sha256=hashlib.sha256(b'fixture image').hexdigest(),
                          image_url='https://raw.githubusercontent.com/yjr927/idore_tools/'+'a'*40+'/site/characters/r.png')

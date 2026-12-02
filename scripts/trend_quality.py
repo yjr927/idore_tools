@@ -1,10 +1,8 @@
-"""Check that a single observed TikTok video clears both audience thresholds."""
+"""Qualify repeatable, watched choreography with independent creator evidence."""
 import re
 from decimal import Decimal
 from urllib.parse import urlsplit
 
-MIN_VIEWS = 1_000_000
-MIN_LIKES = 100_000
 COUNT = re.compile(r'(?P<number>(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]+)?)\s*(?P<unit>[KMB万亿]?)(?P<plus>\+?)', re.I)
 MULTIPLIERS = {'': 1, 'K': 1000, 'M': 1000000, 'B': 1000000000, '万': 10000, '亿': 100000000}
 
@@ -53,6 +51,19 @@ def observed_count_reaches(label, count, minimum):
     return shown - rounding_margin >= minimum
 
 
+def observed_count_matches(label, count):
+    """Check optional displayed metrics for consistency, never for popularity."""
+    if type(count) not in (int, float) or not 0 <= count <= 10**15 or not isinstance(label, str):
+        return False
+    match = COUNT.fullmatch(label.strip())
+    if not match:
+        return False
+    number, unit, _ = match.groups()
+    if not unit and '.' in number:
+        return False
+    return Decimal(number.replace(',', '')) * MULTIPLIERS[unit.upper()] == count
+
+
 def verified_peers(row):
     if not isinstance(row, dict) or not isinstance(row.get('related_videos'), list):
         return []
@@ -79,11 +90,19 @@ def verified_peers(row):
     return peers
 
 
-def eligible_trend(row):
-    if not isinstance(row, dict) or row.get('original_watched') is not True or not str(row.get('motion_summary') or '').strip():
+def reproducible_observation(row):
+    """Observed feasibility is not a claim that a paid generation has succeeded."""
+    if not isinstance(row, dict):
         return False
-    metrics, labels = row.get('metrics'), row.get('metric_display')
-    return (isinstance(metrics, dict) and isinstance(labels, dict)
-            and observed_count_reaches(labels.get('views'), metrics.get('views'), MIN_VIEWS)
-            and observed_count_reaches(labels.get('likes'), metrics.get('likes'), MIN_LIKES)
-            and len(verified_peers(row)) >= 2)
+    checks = row.get('checks')
+    return (row.get('original_watched') is True and row.get('kind') in ('hands', 'transition')
+            and isinstance(row.get('motion_summary'), str) and bool(row['motion_summary'].strip())
+            and isinstance(row.get('recreation_notes'), str) and bool(row['recreation_notes'].strip())
+            and isinstance(checks, dict) and type(checks.get('solo')) is bool
+            and (checks.get('repetitive') is True or checks.get('fixed_camera') is True))
+
+
+def eligible_trend(row):
+    # No minimum views/likes. Single and multiple performers can be collected;
+    # the generation route separately checks whether its tracker supports them.
+    return reproducible_observation(row) and len(verified_peers(row)) >= 2

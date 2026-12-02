@@ -25,12 +25,16 @@ test('only content-addressed archive records can be used, including older view-o
   const [film] = await listFilms();
   assert.deepEqual(await listFilms(), [{hash, path:'/'+path, title:'Gallery', generatedAt:'2026-11-22T21:20:00.000Z', autoEligible:true}]);
   for (const patch of [{kind:'api_test'}, {generation_method:'photo_sequence'}, {created_at:'abc'}, {planner:'openrouter'},
-    {material_group:'unknown'}, {trend_verified:false}, {source_metrics:{views:999999,likes:150000}},
-    {source_metrics:{views:1200000,likes:99999}}, {source_peers:[row.source_peers[0], row.source_peers[0]]}]) {
+    {material_group:'unknown'}, {trend_verified:false}, {generation_method:'character_remake'},
+    {source_peers:[row.source_peers[0], row.source_peers[0]]}]) {
     body = manifest([{...row,...patch}]);
     assert.equal((await listFilms())[0].autoEligible, false);
   }
   assert.equal(film.hash, hash);
+  for (const source_metrics of [{views:100,likes:10}, {views:null,likes:null}, undefined]) {
+    body = manifest([{...row, source_metrics}]);
+    assert.equal((await listFilms())[0].autoEligible, true);
+  }
 });
 
 test('require a bounded verified MP4 from the fixed Pages archive', async t => {

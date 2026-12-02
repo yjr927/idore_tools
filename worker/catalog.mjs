@@ -55,9 +55,7 @@ function pagesRequest(path) {
 function eligibleRemake(item) {
   if (item.kind !== 'character' || item.generation_method !== 'agent_motion' ||
       item.planner !== 'openai' || item.trend_verified !== true ||
-      !['male', 'female'].includes(item.material_group) || (!Array.isArray(item.source_photo_ids) || !item.source_photo_ids.length) ||
-      !Number.isSafeInteger(item.source_metrics?.views) || item.source_metrics.views < 1000000 ||
-      !Number.isSafeInteger(item.source_metrics?.likes) || item.source_metrics.likes < 100000) return false;
+      !['male', 'female'].includes(item.material_group) || (!Array.isArray(item.source_photo_ids) || !item.source_photo_ids.length)) return false;
   const video = /^https:\/\/www\.tiktok\.com\/@([\w.-]{1,32})\/video\/(\d+)$/i;
   const original = video.exec(item.source_url);
   if (!original || !Array.isArray(item.source_peers)) return false;

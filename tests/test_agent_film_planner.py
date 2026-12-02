@@ -11,9 +11,10 @@ from scripts.agent_film_planner import OPENROUTER, WORKER, FilmPlanError, _post,
 def trend(gender='male'):
     url = 'https://www.tiktok.com/@somebody/video/7700000000000000000'
     return {'id': 'tiktok-7700000000000000000', 'url': url, 'transformation': 'none', 'source_kind': 'chatgpt_work', 'original_watched': True,
-            'material_group': gender, 'checks': {'solo': True}, 'metrics': {'views': 1000000, 'likes': 100000},
+            'material_group': gender, 'kind': 'hands', 'checks': {'solo': True, 'fixed_camera': True}, 'metrics': {'views': 1000000, 'likes': 100000},
             'metric_display': {'views': '1,000,000', 'likes': '100,000'}, 'title': 'Hold the look',
             'motion_summary': 'Turn on the first beat, eye contact and sleeve tug at the last beat.',
+            'recreation_notes': 'Fixed framing and a simple visible gesture make the choreography reproducible.',
             'last_seen_at': '2026-11-22T14:00:00Z',
             'related_videos': [
                 {'url': 'https://www.tiktok.com/@other' + str(i) + '/video/' + str(7700000000000000000 + i),
@@ -23,7 +24,7 @@ def trend(gender='male'):
 
 def photo(gender='male'):
     return {'id': 'role-' + gender, 'sha256': '1'*64, 'enabled': True, 'auto_match_eligible': True,
-            'name': 'Rin', 'cast_type': 'solo', 'material_group': gender, 'ip': 'Night Shift',
+            'name': 'Rin', 'character_group':'Matthew', 'cast_type': 'solo', 'material_group': gender, 'ip': 'Night Shift',
             'image_url': 'https://raw.githubusercontent.com/yjr927/idore_tools/'+'1'*40+'/site/characters/Rin/face.png'}
 
 
@@ -113,12 +114,12 @@ class PlannerTests(unittest.TestCase):
     def test_hold_before_provider_for_missing_evidence_gender_or_safe_photos(self):
         cases = [
             (dict(trend(), related_videos=[]), photo(), 'waiting_trend'),
-            (dict(trend(), metric_display=None), photo(), 'waiting_trend'),
+            (dict(trend(), recreation_notes=''), photo(), 'waiting_trend'),
             (dict(trend(), id='tiktok-7700000000000000001'), photo(), 'waiting_trend'),
             (trend('unknown'), photo(), 'waiting_trend'),
             (dict(trend(),transformation='makeup'), photo(), 'waiting_material'),
             (trend('female'), photo('male'), 'waiting_material'),
-            (dict(trend(), checks={'solo':False}), photo(), 'waiting_material'),
+            (dict(trend(), checks={'solo':False, 'fixed_camera':True}), photo(), 'waiting_material'),
             (trend(), dict(photo(), enabled=False), 'waiting_material'),
             (trend(), dict(photo(), image_url='https://example.com/f.png'), 'waiting_material'),
         ]
@@ -127,6 +128,15 @@ class PlannerTests(unittest.TestCase):
                 with self.assertRaises(FilmPlanError) as caught:
                     plan_film([source], [image], slot='morning', client=lambda _: self.fail('unexpected paid request'))
                 self.assertEqual(caught.exception.code, expected)
+
+    def test_missing_popularity_metrics_do_not_block_a_verified_motion_plan(self):
+        source = dict(trend(), metrics={'views': None, 'likes': None}, metric_display=None)
+        calls = []
+        result = plan_film([source], [photo()], slot='evening', api_key='fake-key',
+                           client=transport(decision(), calls))
+        self.assertEqual(result['source_id'], source['id'])
+        self.assertEqual(sum(url == OPENROUTER for url, _, _ in calls), 1)
+        self.assertEqual(calls[0][1]['trends'][0]['metrics'], {'views': None, 'likes': None})
 
     def test_invalid_response_never_retries(self):
         valid = decision()

@@ -4,6 +4,8 @@ import namedSchedule from '../site/data/named-motion.json' with {type:'json'};
 
 const REQUEST = '/agent/plan/request';
 const ACCEPT = '/agent/plan/accept';
+import generationPolicy from '../site/data/generation-policy.json' with {type:'json'};
+
 const MAX_BODY = 256 * 1024;
 const FRAME = ['wide', 'medium', 'close'];
 const namedSources = new Map(namedSchedule.references.map(reference => [reference.slot,reference.url]));
@@ -45,11 +47,11 @@ function identity(value) {
 }
 function pinnedImage(value) {
   if (typeof value !== 'string' || value.length > 2048 ||
-    !/^https:\/\/raw\.githubusercontent\.com\/yjr927\/idore_tools\/[a-f0-9]{40}\/site\/characters\//.test(value)) fail();
+    !/^https:\/\/raw\.githubusercontent\.com\/yjr927\/idore_tools\/[a-f0-9]{40}\/(?:site\/characters|material-archive)\//.test(value)) fail();
   try {
     const u = new URL(value), path = decodeURIComponent(u.pathname);
     if (u.search || u.hash || /[?#\\%\x00-\x1f\x7f]/u.test(path) ||
-      !/^\/yjr927\/idore_tools\/[a-f0-9]{40}\/site\/characters\/.+\.(?:png|jpe?g|webp)$/i.test(path) ||
+      !/^\/yjr927\/idore_tools\/[a-f0-9]{40}\/(?:site\/characters|material-archive)\/.+\.(?:png|jpe?g|webp)$/i.test(path) ||
       path.slice(1).split('/').some(part => !part || part === '.' || part === '..') ||
       /(?:^|\/)(?:%2e|\.){1,2}(?:\/|%2f|$)/i.test(value)) fail();
     return u.href;
@@ -74,16 +76,19 @@ function trend(row, namedUrl) {
     Object.assign(provenance, {selection_basis:row.selection_basis, source_material_group:row.source_material_group,
       source_transformation:row.source_transformation});
   } else if (row.selection_basis !== undefined) fail();
-  const count = value => namedUrl && value === null ? null : metric(value);
+  const count = value => value === null ? null : metric(value);
   return {id:row.id, source_url:row.source_url, ...labels, ...provenance, transformation, title:field(row.title,130), mechanic:field(row.mechanic,650),
     notes:field(row.notes,450), metrics:{views:count(row.metrics.views), likes:count(row.metrics.likes)},
     other_creators:metric(row.other_creators), observed_at:field(row.observed_at,48)};
 }
 function photo(row) {
   const labels = identity(row);
+  const group = field(row.character_group ?? row.name,100).trim();
+  if (generationPolicy.schema_version !== 1 || generationPolicy.applies_to !== 'new_video_generations' ||
+      !generationPolicy.allowed_character_groups.some(name => name.toLowerCase() === group.toLowerCase())) fail('character_policy_mismatch');
   if (typeof row.photo_id !== 'string' || !/^[A-Za-z0-9_-]{1,100}$/.test(row.photo_id)) fail();
   if (row.styles_ready !== undefined && typeof row.styles_ready !== 'boolean') fail();
-  return {photo_id:row.photo_id, role_id:field(row.role_id,100), name:field(row.name,100), ip:field(row.ip,100),
+  return {photo_id:row.photo_id, role_id:field(row.role_id,100), name:group, character_group:group, ip:field(row.ip,100),
     ...labels, styles_ready:row.styles_ready === true, image_url:pinnedImage(row.image_url)};
 }
 function slate(input) {

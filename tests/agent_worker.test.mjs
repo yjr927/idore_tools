@@ -9,7 +9,7 @@ function sample() {
     trends:[{id:'tiktok-' + id, source_url:'https://www.tiktok.com/@example/video/' + id, title:'Glance back',
       mechanic:'Turns to the camera', notes:'A single cut', material_group:'male',cast_type:'solo',
       metrics:{likes:1000,views:20000}, other_creators:2, observed_at:'2026-11-22T17:02:00Z'}],
-    photos:[{photo_id:'elias',name:'Elias',role_id:'elias',ip:'Muyu',material_group:'male',cast_type:'solo',image_url:image}]};
+    photos:[{photo_id:'elias',name:'Matthew',character_group:'Matthew',role_id:'elias',ip:'Muyu',material_group:'male',cast_type:'solo',image_url:image}]};
 }
 function script() {
   return {decision:'render', trend_id:'tiktok-' + id,
@@ -45,6 +45,24 @@ test('bounded requests and pinned input reject unrelated URLs and wrong source I
   assert.equal((await call('request',' '.repeat(270000))).status,413);
   s.model='x/other';
   assert.equal((await (await call('request',s)).json()).error,'missing_model');
+});
+test('only Matthew is admitted for new plans and archive references preserve unknown counts', async () => {
+  const s=sample();
+  s.photos[0].image_url='https://raw.githubusercontent.com/yjr927/idore_tools/'+'a'.repeat(40)+'/material-archive/2026-11-30/Matthew/图片/full.png';
+  s.trends[0].metrics={views:null,likes:null};
+  const res=await call('request',s);
+  assert.equal(res.status,200);
+  const payload=await res.json();
+  assert.deepEqual(JSON.parse(payload.messages[1].content[0].text).qualified_trends[0].metrics,{views:null,likes:null});
+  assert.equal(payload.messages[1].content.at(-1).image_url.url,new URL(s.photos[0].image_url).href);
+  for (const group of ['Kai','Lumen']) {
+    const changed=structuredClone(s);changed.photos[0].character_group=group;
+    const blocked=await call('request',changed);
+    assert.equal(blocked.status,422);
+    assert.equal((await blocked.json()).error,'character_policy_mismatch');
+  }
+  const changed=structuredClone(s);changed.photos[0].image_url=changed.photos[0].image_url.replace('/Matthew/','/%252e%252e/');
+  assert.equal((await call('request',changed)).status,422);
 });
 test('a single dated studio pick retains unobserved metrics and original casting', async () => {
   const s=sample();

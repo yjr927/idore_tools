@@ -20,6 +20,8 @@ from urllib.parse import urlsplit
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from creative_service import CreativeService, CreativeError
 from video_service import VideoService, VideoError
+from scripts.generation_policy import character_identity, manual_generation_character
+from scripts.pipeline_state import PipelineError
 
 
 INPUT_KEYS = {"task", "model", "character", "description", "before_prompt", "after_prompt",
@@ -302,6 +304,12 @@ def main():
         if type(search) is not bool:
             raise CloudCreativeError("search_trends 必须为 true 或 false。")
         reference = text(settings.get("reference_image_url", ""), "参考图片地址", 4096)
+        if task == "full_video":
+            try:
+                selected = manual_generation_character({"mode": "frames", "first_frame_url": reference})
+            except PipelineError as exc:
+                raise CloudCreativeError(exc.message) from None
+            character = character_identity(selected)
         body = {"idempotency_key": "github-creative-" + os.environ.get("GITHUB_RUN_ID", "manual"),
                 "model": model, "consent": True}
         if task in ("styles", "full_video"):
@@ -339,7 +347,7 @@ def main():
             stage = "video"
             active_creative_token = ""
             video_job = video.submit({"idempotency_key": "github-creative-" + os.environ.get("GITHUB_RUN_ID", "manual") + "-video",
-                "model": video_model, "mode": "frames", "prompt": description,
+                "model": video_model, "mode": "frames", "prompt": "Keep " + character + " as the only character identity throughout. " + description,
                 "first_frame": frames[0], "last_frame": frames[1], "duration": 5, "resolution": "720p",
                 "aspect_ratio": "9:16", "generate_audio": False, "consent": True})
             deadline = time.monotonic() + 25 * 60

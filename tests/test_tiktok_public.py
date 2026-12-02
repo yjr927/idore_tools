@@ -60,10 +60,26 @@ class TikTokPublicTests(unittest.TestCase):
     def test_partial_and_empty_states(self):
         result = collector.build_result({"videos": [], "runs": []}, [self.row()], [{"status": "ok"}, {"status": "failed"}], STAMP, STAMP)
         self.assertEqual(result["runs"][0]["status"], "empty")
+        self.assertIn('原片实看', result['runs'][0]['message'])
+        self.assertNotIn('点赞', result['runs'][0]['message'])
         self.assertEqual(result["videos"], [])
         self.assertEqual(result["runs"][0]["added"], 0)
         result = collector.build_result({"videos": [], "runs": []}, [], [{"status": "ok"}], STAMP, STAMP)
         self.assertEqual(result["runs"][0]["status"], "empty")
+
+    def test_observed_duo_with_no_metrics_is_accepted_but_search_anchor_is_not(self):
+        row = self.row()
+        row.update(original_watched=True, motion_summary='Two visible characters repeat a short hand gesture.',
+                   recreation_notes='Clear separated hands and fixed framing support a motion remake.',
+                   checks={'solo': False, 'repetitive': True, 'fixed_camera': True},
+                   related_videos=[{'url': f'https://www.tiktok.com/@peer{i}/video/769949738518511950{i}',
+                                    'original_watched': True, 'same_pattern': True, 'note': 'Same visible gesture sequence.'}
+                                   for i in (3, 4)])
+        result = collector.build_result({'videos': [], 'runs': []}, [row], [{'status': 'ok'}], STAMP, STAMP)
+        self.assertEqual(result['runs'][0]['status'], 'succeeded')
+        self.assertEqual(len(result['videos']), 1)
+        self.assertIsNone(result['videos'][0]['metrics']['views'])
+        self.assertFalse(result['videos'][0]['checks']['solo'])
 
     def test_manual_public_attempt_preserves_work_history_import_ids_and_daily_slots(self):
         historical = {"id": "work-old", "video_snapshots": [{"url": URL, "title": "Original title"}]}

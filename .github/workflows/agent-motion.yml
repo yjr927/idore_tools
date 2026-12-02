@@ -13,6 +13,8 @@ on:
       - 'scripts/run_pipeline.py'
       - 'site/data/named-motion.json'
       - 'site/data/characters.json'
+      - 'site/data/generation-policy.json'
+      - 'scripts/generation_policy.py'
       - 'work-results/latest.json'
       - 'work-results/classifications.json'
       - '.github/workflows/agent-motion.yml'

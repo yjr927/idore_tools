@@ -18,6 +18,7 @@ from zoneinfo import ZoneInfo
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from scripts.pipeline_state import PipelineError, now, touch, revision, classified, approve, approved_content
+from scripts.generation_policy import character_identity, load_generation_policy, require_generation_character
 
 REPOSITORY = 'yjr927/idore_tools'
 SITE = ROOT / 'site'
@@ -192,6 +193,7 @@ def video_prompt(item):
 def render_agent_motion(document, item, source, character, scratch):
     """Render the planner's exact reference and identity. The caller edits and archives the final video."""
     from scripts.trend_quality import eligible_trend
+    require_generation_character(character, item, SITE)
     plan = item['agent_plan']
     group, cast = classified(source)
     source_id = source.get('id')
@@ -211,7 +213,7 @@ def render_agent_motion(document, item, source, character, scratch):
     if item.get('motion_binding') not in (None, binding):
         raise PipelineError('stale_plan', '任务已绑定其他原片或角色照片，请核对原任务。')
     item.update(motion_binding=binding, source_id=source_id, source_url=source['url'],
-                material_group=group, cast_type=cast, character=character['name'], character_id=character['id'],
+                material_group=group, cast_type=cast, character=character_identity(character), character_id=character['id'],
                 character_image=character['image_url'], original_watched=True, kind=source['kind'],
                 transformation=transformation, motion_summary=source.get('motion_summary', ''))
     return render_motion_file(document, item, character, scratch)
@@ -229,6 +231,7 @@ def render_named_motion(document, item, source, character, scratch):
     from scripts.observed_dance import gesture_prompt, official_original
     from scripts.prepare_motion_source import PreflightStopped
     from scripts.extract_motion_pose import ExtractionError
+    require_generation_character(character, item, SITE)
 
     slot = item.get('sequence_slot')
     source = named_source(slot, source)
@@ -263,7 +266,7 @@ def render_named_motion(document, item, source, character, scratch):
                   and re.fullmatch(r'[a-f0-9]{64}', item.get('clay_sha256', '')))
         method = 'source_motion' if traced else None
     item.update(motion_binding=binding, motion_reference_method=method, source_id=source['id'], source_url=source['url'],
-                material_group=character['material_group'], cast_type='solo', character=character['name'],
+                material_group=character['material_group'], cast_type='solo', character=character_identity(character),
                 character_id=character['id'], character_image=character['image_url'], original_watched=True,
                 kind='hands', transformation='none', source_transformation=source['source_transformation'],
                 source_material_group=source['source_material_group'], motion_summary=source['motion_summary'])
@@ -295,14 +298,15 @@ def render_named_motion(document, item, source, character, scratch):
 def render_motion_file(document, item, character, scratch, *, observed_prompt=None):
     from video_service import VideoError, VideoService
     from scripts.run_clay_video_generation import ObservedTransport
-    if (item.get('material_group') not in ('male', 'female', 'mixed')
+    require_generation_character(character, item, SITE)
+    if not item.get('remote_id') and (item.get('material_group') not in ('male', 'female', 'mixed')
             or item.get('material_group') != character.get('material_group') or item.get('cast_type') != 'solo'
             or character.get('cast_type') != 'solo' or character.get('enabled') is not True
             or item.get('original_watched') is not True
             or item.get('transformation') == 'unknown'
             or item.get('kind') == 'pov'):
         raise PipelineError('material_required', '角色分组、人数或原片动作尚未确认，未提交生成。')
-    if item.get('transformation') not in (None, 'none') and not all(character.get(k) for k in ('before_prompt', 'after_prompt')):
+    if not item.get('remote_id') and item.get('transformation') not in (None, 'none') and not all(character.get(k) for k in ('before_prompt', 'after_prompt')):
         raise PipelineError('material_required', '请补充角色的前后造型要求。')
     if not os.environ.get('OPENROUTER_API_KEY'):
         raise PipelineError('missing_openrouter_key', '请在 GitHub Secrets 配置 OPENROUTER_API_KEY。')
@@ -316,6 +320,7 @@ def render_motion_file(document, item, character, scratch, *, observed_prompt=No
     if item.get('remote_id'):
         job = service.recover(item['remote_id'], model)
     else:
+        item['character'] = character_identity(character)
         if observed_prompt is not None:
             source_inputs = {'mode': 'frames', 'first_frame': character['image_url'], 'prompt': observed_prompt}
             message = '正在按原片观察到的动作生成角色舞蹈，使用已核验的角色照片作首帧。'
@@ -524,6 +529,11 @@ def main():
     from scripts.pipeline_copy import copy_configuration
     copy_provider, copy_model = copy_configuration()
     document['settings'].update(copy_provider=copy_provider, copy_model=copy_model)
+    policy = load_generation_policy(SITE)
+    document['settings'].update(default_character_group=policy['default_character_group'],
+                                allowed_character_groups=policy['allowed_character_groups'],
+                                duo_character_groups=policy['duo_character_groups'],
+                                duo_generation_status=policy['duo_generation_status'])
     characters = read(SITE / 'data/characters.json', {'items': []})['items']
     seed_completed(document)
     request_id = settings.get('request_id') or 'run-' + os.environ['GITHUB_RUN_ID']
@@ -556,7 +566,9 @@ def main():
                 raise PipelineError('missing_item', '任务不存在，请刷新。')
             if settings.get('revision') != item.get('revision'):
                 raise PipelineError('stale_review', '任务已有更新，请刷新后重试。')
-            if item.get('agent_plan') or item.get('generation_method') == 'agent_motion':
+            completed_remake_review = (item.get('generation_method') == 'character_remake'
+                                       and bool(item.get('video_path')) and action in ('approve', 'reject'))
+            if (item.get('agent_plan') or item.get('generation_method') == 'agent_motion') and not completed_remake_review:
                 raise PipelineError('not_ready', '该作品由 Agent 管理，请在成片库查看生成和收件箱状态。')
             if action == 'approve':
                 token = os.environ.get('TIKTOK_ACCESS_TOKEN', '').strip()

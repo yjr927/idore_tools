@@ -2,7 +2,7 @@ name: Recover and review existing character videos
 on:
   push:
     branches: [main]
-    paths: ['work-results/latest.json', 'work-results/classifications.json', 'site/data/characters.json']
+    paths: ['work-results/latest.json', 'work-results/classifications.json', 'site/data/characters.json', 'site/data/generation-policy.json', 'scripts/generation_policy.py']
   schedule:
     - cron: '17 * * * *'
   workflow_dispatch:

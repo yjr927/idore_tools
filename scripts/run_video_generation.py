@@ -10,6 +10,8 @@ import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from video_service import VideoService, VideoError
+from scripts.generation_policy import character_identity, manual_generation_character
+from scripts.pipeline_state import PipelineError
 
 
 def task_summary(job):
@@ -38,9 +40,14 @@ def main():
                 raise VideoError('本轮是重新运行。为避免重复扣费，请新建一次任务并填写原任务 ID 来继续查询。')
             if settings.get('allow_paid') is not True:
                 raise VideoError('尚未勾选允许本次使用 OpenRouter 额度，没有提交生成。')
+            try:
+                character = manual_generation_character(settings)
+            except PipelineError as exc:
+                raise VideoError(exc.message) from None
             mode = settings.get('mode', 'text')
             body = dict(idempotency_key='github-' + os.environ.get('GITHUB_RUN_ID', 'manual'),
-                model=model, mode=mode, prompt=settings.get('prompt', ''),
+                model=model, mode=mode, prompt=('Use ' + character_identity(character) +
+                    ' from the supplied first image as the only character identity. Preserve this identity and appearance. ' + settings.get('prompt', '')),
                 duration=int(settings.get('duration', 5)), resolution=settings.get('resolution', '720p'),
                 aspect_ratio='9:16', generate_audio=False, consent=True)
             first = str(settings.get('first_frame_url') or '').strip()

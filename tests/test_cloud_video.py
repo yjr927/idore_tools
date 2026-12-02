@@ -1,5 +1,6 @@
 from contextlib import redirect_stderr, redirect_stdout
 import copy
+import hashlib
 import importlib.util
 import io
 import json
@@ -10,6 +11,7 @@ import unittest
 from unittest.mock import patch
 
 from video_service import VideoError
+from scripts import generation_policy
 
 
 spec = importlib.util.spec_from_file_location("cloud_video_runner",
@@ -69,13 +71,27 @@ class CloudVideoTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.output = Path(self.tmp.name) / "generation-output"
+        self.site = Path(self.tmp.name) / "site"
+        (self.site / "data").mkdir(parents=True)
+        (self.site / "characters").mkdir()
+        self.urls = []
+        catalog = []
+        for name in ("first", "last"):
+            raw = ("Matthew " + name).encode()
+            (self.site / "characters" / (name + ".png")).write_bytes(raw)
+            url = "https://raw.githubusercontent.com/yjr927/idore_tools/" + "a" * 40 + "/site/characters/" + name + ".png"
+            self.urls.append(url)
+            catalog.append(dict(id=name, name=name, character_group="Matthew", enabled=True,
+                auto_match_eligible=True, auto_match_blockers=[], asset_kind="single_character", cast_type="solo",
+                sha256=hashlib.sha256(raw).hexdigest(), image_url=url))
+        (self.site / "data/characters.json").write_text(json.dumps({"items": catalog}))
 
     def tearDown(self):
         self.tmp.cleanup()
 
     def run_cloud(self, settings=None, service=None, attempt="1", clock=None, key="test-private-api-key"):
         service = service or FakeCloudVideoService()
-        inputs = {"allow_paid": True, "mode": "text", "model": MODEL,
+        inputs = {"allow_paid": True, "mode": "frames", "first_frame_url": self.urls[0], "model": MODEL,
             "prompt": "private-prompt-marker", "duration": "5", "resolution": "720p"}
         inputs.update(settings or {})
         environment = {"GENERATION_INPUTS": json.dumps(inputs), "VIDEO_OUTPUT_DIR": str(self.output),
@@ -83,6 +99,7 @@ class CloudVideoTests(unittest.TestCase):
         stdout, stderr = io.StringIO(), io.StringIO()
         clock_options = {"side_effect": clock} if clock is not None else {"return_value": 0}
         with patch.dict(os.environ, environment, clear=True), \
+                patch.object(generation_policy, "SITE", self.site), \
                 patch.object(cloud, "VideoService", side_effect=service.bind), \
                 patch.object(cloud.time, "sleep") as sleep, \
                 patch.object(cloud.time, "monotonic", **clock_options), \
@@ -150,8 +167,7 @@ class CloudVideoTests(unittest.TestCase):
         sleep.assert_called_once_with(30)
 
     def test_frames_and_references_build_distinct_explicit_requests(self):
-        first = "https://media.example/character.png"
-        last = "https://media.example/changed.png"
+        first, last = self.urls
         reference = "https://media.example/motion.mp4"
         status, _, _, service, _ = self.run_cloud({"mode": "frames", "first_frame_url": first, "last_frame_url": last})
         self.assertEqual(status, 0)
@@ -181,6 +197,16 @@ class CloudVideoTests(unittest.TestCase):
         self.assertEqual(status, 1)
         self.assertEqual(summary["status"], "failed")
         self.assertEqual([call[0] for call in service.calls], ["submit"])
+
+    def test_new_video_requires_current_matthew_image_and_identity_prompt(self):
+        for settings in ({"mode": "text"}, {"first_frame_url": "https://media.example/kai.png"}):
+            status, summary, _, service, _ = self.run_cloud(settings)
+            self.assertEqual(status, 1)
+            self.assertIn("Matthew", summary["message"])
+            self.assertFalse(service.calls)
+        status, _, _, service, _ = self.run_cloud()
+        self.assertEqual(status, 0)
+        self.assertIn("Use Matthew", service.calls[0][1]["prompt"])
 
     def test_refresh_or_download_error_retains_recovery_ids_in_safe_summary(self):
         for phase in ("refresh", "download"):

@@ -13,6 +13,7 @@ from creative_service import CreativeService, TEXT_MODEL, _NoRedirect
 from replication_service import _effective_reference
 from scripts.pipeline_copy import DEFAULT_ROUTER_MODEL
 from scripts.trend_quality import canonical_video, eligible_trend, verified_peers
+from scripts.generation_policy import character_allowed, character_identity, pinned_photo_path
 
 # Each paid decision sees a bounded, gender-balanced visual shortlist.
 MAX_BUCKET_PHOTOS = 24
@@ -31,7 +32,7 @@ class FilmPlanError(Exception):
 
 
 def _image_ref(photo):
-    if not isinstance(photo, dict) or photo.get('enabled') is not True or photo.get('auto_match_eligible') is not True:
+    if not isinstance(photo, dict) or photo.get('enabled') is not True or photo.get('auto_match_eligible') is not True or not character_allowed(photo):
         return None
     if photo.get('auto_match_blockers') or photo.get('material_group') not in ('male', 'female'):
         return None
@@ -39,16 +40,7 @@ def _image_ref(photo):
         return None
     if not re.fullmatch(r'[0-9a-f]{64}', str(photo.get('sha256', ''))):
         return None
-    try:
-        uri = urlsplit(photo.get('image_url', ''))
-        path = unquote(uri.path)
-        if (uri.scheme == 'https' and uri.netloc == 'raw.githubusercontent.com' and not uri.query and not uri.fragment
-                and re.fullmatch(r'/yjr927/idore_tools/[0-9a-f]{40}/site/characters/.+\.(?:png|jpg|jpeg|webp)', path, re.I)
-                and all(part not in ('', '.', '..') for part in path[1:].split('/'))):
-            return uri.geturl()
-    except (TypeError, ValueError):
-        pass
-    return None
+    return photo['image_url'] if pinned_photo_path(photo.get('image_url')) else None
 
 
 def _table(trends, photos, prior_films, named_slot=None):
@@ -112,7 +104,8 @@ def _table(trends, photos, prior_films, named_slot=None):
 def _slate(model, slot, candidates, photos):
     visual = []
     for pid, photo in photos.items():
-        visual.append({'photo_id': pid, 'role_id': photo.get('role_id') or pid, 'name': str(photo.get('name', ''))[:100],
+        visual.append({'photo_id': pid, 'role_id': photo.get('role_id') or pid, 'name': character_identity(photo)[:100],
+                       'character_group': character_identity(photo)[:100],
                        'ip': str(photo.get('ip', ''))[:100], 'material_group': photo['material_group'],
                        'cast_type': photo['cast_type'], 'styles_ready': photo.get('_agent_styles_ready') is True, 'image_url': photo['image_url']})
     return {'model': model, 'slot': slot, 'trends': list(candidates.values()), 'photos': visual}

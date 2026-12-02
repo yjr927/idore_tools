@@ -57,7 +57,7 @@ def two_kpop(stamp=STAMP):
 
 
 class WorkResultsTests(unittest.TestCase):
-    def test_new_v3_requires_both_counts_and_two_watched_other_creators(self):
+    def test_new_v3_requires_motion_and_two_watched_other_creators(self):
         good = payload_v3()
         result = work.merge_work_results({}, good)
         row = result["videos"][0]
@@ -65,17 +65,18 @@ class WorkResultsTests(unittest.TestCase):
         self.assertEqual(result["runs"][0]["video_snapshots"][0]["metric_display"], row["metric_display"])
         self.assertEqual(result, work.merge_work_results(result, good))
         mutations = [
-            lambda v: v["metric_display"].update(views="1M"),
-            lambda v: v["metric_display"].update(likes="100K"),
-            lambda v: v["metrics"].update(views=None),
-            lambda v: v["metrics"].update(likes=99999),
             lambda v: v["metric_display"].update(views="1.3M"),
             lambda v: v.update(original_watched=False),
             lambda v: v.update(motion_summary=" "),
+            lambda v: v.update(recreation_notes=" "),
+            lambda v: v["checks"].update(solo=None),
+            lambda v: v["checks"].update(repetitive=False, fixed_camera=None),
+            lambda v: v.update(kind="pov"),
             lambda v: v["related_videos"][1].update(url="https://www.tiktok.com/@SECOND/video/7699497385185119533"),
             lambda v: v["related_videos"][1].update(url="https://www.tiktok.com/@original/video/7699497385185119533"),
             lambda v: v["related_videos"][1].update(note=" "),
             lambda v: v["related_videos"][1].update(same_pattern=False),
+            lambda v: v["related_videos"][1].update(original_watched=False),
         ]
         for mutate in mutations:
             p = copy.deepcopy(good)
@@ -86,6 +87,39 @@ class WorkResultsTests(unittest.TestCase):
         v["metrics"].update(views=1200000, likes=130000)
         v["metric_display"].update(views="1.2M", likes="130K")
         self.assertTrue(work.merge_work_results({}, good)["videos"][0]["qualified_trend"])
+
+    def test_missing_low_or_rounded_metrics_never_exclude_watched_reproducible_dance(self):
+        for count, label in [(None, None), (None, ""), (12, "12"), (0, "0"), (1000000, "1M")]:
+            raw = payload_v3()
+            row = raw['videos'][0]
+            row['metrics'].update(views=count, likes=count)
+            row['metric_display'].update(views=label, likes=label)
+            with self.subTest(count=count, label=label):
+                result = work.merge_work_results({}, raw)
+                self.assertTrue(result['videos'][0]['qualified_trend'])
+                self.assertEqual(result['videos'][0]['metrics']['views'], count)
+                self.assertEqual(result['videos'][0]['metric_display']['views'], label)
+
+    def test_duo_is_collected_without_relabeling_it_as_solo(self):
+        raw = payload_v3()
+        raw['videos'][0]['checks'].update(solo=False, repetitive=False, fixed_camera=True)
+        raw['videos'][0]['motion_summary'] = '两人同框，固定机位同步手势，双手清楚可见。'
+        raw['videos'][0]['recreation_notes'] = '两人的分开站位与简单同步手势适合规划双人动作，等待制作支持。'
+        result = work.merge_work_results({}, raw)
+        row = result['videos'][0]
+        self.assertTrue(row['qualified_trend'])
+        self.assertTrue(row['motion_verified'])
+        self.assertFalse(row['checks']['solo'])
+        self.assertFalse(result['runs'][0]['video_snapshots'][0]['checks']['solo'])
+
+    def test_new_rule_does_not_fill_old_missing_motion_or_peer_evidence(self):
+        old = merge_archived_fixture({}, payload())
+        original = copy.deepcopy(old)
+        empty = dict(payload_v3(), run_id='new-empty-rule', videos=[], status='empty')
+        result = work.merge_work_results(old, empty)
+        self.assertEqual(result['videos'], original['videos'])
+        self.assertFalse(result['videos'][0]['trend_verified'])
+        self.assertNotIn('qualified_trend', result['videos'][0])
 
     def test_legacy_runs_can_replay_but_new_nonempty_input_cannot_downgrade(self):
         legacy = payload_v2()

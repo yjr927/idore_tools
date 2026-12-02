@@ -18,6 +18,7 @@ from scripts.named_motion import (DEFERRED_DATE, NAMED, NAMED_METHOD, SCHEDULE, 
                                  matches_named_film, named_source)
 from scripts.pipeline_state import now, touch
 from scripts.run_pipeline import REPOSITORY, SITE, STATE, checkpoint, read
+from scripts.generation_policy import character_allowed, character_identity, load_generation_policy, pinned_photo_path
 
 METHOD = 'agent_motion'
 MAX_MEDIA = 16 * 1024 * 1024
@@ -82,23 +83,24 @@ def next_slot(at, films, rows, attempted=()):
 
 
 def source_file(site, photo):
-    url = urlsplit(photo.get('image_url', ''))
-    match = re.fullmatch(r'/yjr927/idore_tools/[a-f0-9]{40}/site/(characters/.+)', unquote(url.path))
-    if (url.scheme != 'https' or url.netloc != 'raw.githubusercontent.com' or url.query or
-            url.fragment or not match or not re.fullmatch(r'[0-9a-f]{64}', photo.get('sha256', ''))):
+    pinned = pinned_photo_path(photo.get('image_url'))
+    if not pinned or not re.fullmatch(r'[0-9a-f]{64}', photo.get('sha256', '')):
         return None
-    relative = PurePosixPath(match[1])
-    if '..' in relative.parts or relative.suffix.lower() not in ('.png', '.jpg', '.jpeg', '.webp'):
-        return None
-    path = site.joinpath(*relative.parts)
-    if (not path.resolve().is_relative_to((site / 'characters').resolve()) or not path.is_file() or
+    relative = PurePosixPath(pinned)
+    root = site if relative.parts[0] == 'site' else site.parent
+    parts = relative.parts[1:] if relative.parts[0] == 'site' else relative.parts
+    path = root.joinpath(*parts)
+    allowed_root = site / 'characters' if relative.parts[0] == 'site' else site.parent / 'material-archive'
+    if (not path.resolve().is_relative_to(allowed_root.resolve()) or not path.is_file() or
             path.is_symlink() or not 0 < path.stat().st_size <= MAX_MEDIA):
         return None
     return path if hashlib.sha256(path.read_bytes()).hexdigest() == photo['sha256'] else None
 
 
 def approved_photos(catalog, site):
+    policy = load_generation_policy(site)
     photos = [dict(p) for p in catalog if p.get('enabled') is True and p.get('auto_match_eligible') is True
+              and character_allowed(p, policy)
               and not p.get('auto_match_blockers') and p.get('cast_type') == 'solo'
               and p.get('material_group') in ('male', 'female') and p.get('id')
               and p.get('asset_kind') in ('portrait', 'single_character') and source_file(site, p)]
@@ -217,8 +219,8 @@ def attach_plan(row, plan, motion, photos):
                source_metric_display={k: (source.get('metric_display') or {}).get(k) for k in ('views', 'likes')},
                source_observed_at=source.get('last_seen_at') or source.get('first_seen_at'),
                source_peers=peers, peer_count=len(peers), source_photo_ids=[character['id']],
-               source_photo_sha256=[character['sha256']], source_roles=[character['name']],
-               title=character['name'] + ' · ' + source['title'][:120], character=character['name'],
+               source_photo_sha256=[character['sha256']], source_roles=[character_identity(character)],
+               title=character_identity(character) + ' · ' + source['title'][:120], character=character_identity(character),
                character_id=character['id'], material_group=group, cast_type=cast,
                shots=shots, caption=plan['caption'], hashtags=plan['hashtags'], hook=plan['hook'])
     if named:
@@ -252,82 +254,106 @@ def produce(document, catalog, discovery, site, run_id, slot, save, planner=None
         rows.insert(0, row)
     if row.get('status') == 'needs_attention':
         return False
-    consumed = {f.get('trend_id') for f in gallery['items'] if f.get('generation_method') == METHOD}
-    consumed.update(r['trend_id'] for r in rows if r is not row and r.get('trend_id') and r.get('plan_reserved_at'))
-    photos = approved_photos(catalog, site)
-    if named:
-        observed = next((s for s in discovery.get('videos', []) if s.get('id') == named['source_id']), None)
-        selected = named_source(slot, observed)
-        if selected is None:
-            update(document, row, save, 'waiting_material', 'matching', '指定原片缺少可核验的单人动作观察。')
+    recovering = bool(row.get('remote_id'))
+    if recovering:
+        # A saved provider job may finish after the studio changes its casting
+        # policy. Keep its original identity and binding; never replan or submit.
+        plan = row.get('agent_plan') or {}
+        digest = (row.get('source_photo_sha256') or [None])[0]
+        binding = [row.get('source_id'), row.get('source_url'), row.get('character_id'), digest]
+        if (not re.fullmatch(r'[a-f0-9]{64}', str(digest)) or not all(binding)
+                or row.get('motion_binding') != binding or plan.get('photo_ids') != [row.get('character_id')]
+                or plan.get('source_id') != binding[0] or plan.get('source_url') != binding[1]
+                or row.get('source_photo_ids') != [row.get('character_id')]
+                or not isinstance(row.get('shots'), list) or len(row['shots']) != 3
+                or any(shot.get('photo_id') != row['character_id'] for shot in row['shots'])):
+            update(document, row, save, 'needs_attention', 'video', '已有视频任务的原角色绑定不完整，已停止重新提交。', 'stale_plan')
             return False
-        verified = [selected]
-        motion = [selected] if any(p['material_group'] == selected['material_group'] for p in photos) else []
+        character = {'id': row['character_id'], 'name': row['character'], 'sha256': digest,
+                     'image_url': row.get('character_image', ''), 'material_group': row.get('material_group'),
+                     'cast_type': row.get('cast_type')}
+        source = None
     else:
-        verified, motion = capture_inputs(discovery, photos, consumed)
-        row.update(source_scan_count=len(discovery.get('videos', [])), eligible_trend_count=len(verified))
-    if row.get('agent_plan') and not motion:
-        update(document, row, save, 'needs_attention', 'planning', '已保存分镜的原片或照片未通过最新核验。', 'plan_outdated')
-        return False
-    if not verified:
-        count = row['source_scan_count']
-        update(document, row, save, 'waiting_trend', 'matching', f'已检查 {count} 条候选，等待同时达到播放量、点赞数和同玩法创作者门槛的未复刻原片。')
-        return False
-    if not motion:
-        update(document, row, save, 'waiting_material', 'matching', '等待能提取动作、已确认造型变化，并有同分组角色照片的原片。')
-        return False
-    if not row.get('agent_plan'):
-        if row.get('plan_reserved_at'):
-            update(document, row, save, 'needs_attention', 'planning', '上次规划调用缺少可恢复结果，已停止重复调用。', 'submission_uncertain')
-            return False
-        if planner is None and not os.environ.get('OPENROUTER_API_KEY'):
-            update(document, row, save, 'waiting_openai', 'planning', '等待 GitHub 配置项目的 OpenRouter 密钥。', 'missing_key')
-            return False
-        def reserve_inference():
-            row['plan_reserved_at'] = now()
-            update(document, row, save, 'agent_planning', 'planning', '正在向 OpenRouter 提交分镜策划请求。')
-
-        try:
-            if not planner and named:
-                from scripts.agent_film_planner import plan_named_film
-                planner = plan_named_film
-            plan = (planner or plan_film)(motion, photos, slot=slot, prior_films=gallery['items'],
-                                          before_inference=reserve_inference)
-            source, character = attach_plan(row, plan, motion, photos)
-        except (FilmPlanError, KeyError, ValueError, IndexError, StopIteration) as exc:
-            code = getattr(exc, 'code', 'invalid_output')
-            errors = {'insufficient_quota': '项目的 OpenRouter 余额或额度不足。', 'auth': 'OpenRouter 未接受当前项目凭证。',
-                      'rate_limited': '规划模型当前限流。', 'missing_model': '项目尚未配置可用的 OpenAI 系列模型。',
-                      'no_fit': 'OpenAI 未找到符合要求的原片与角色组合。', 'invalid_output': 'OpenAI 的分镜未通过素材与文案校验。',
-                      'planner_unavailable': 'Cloudflare 上的策划服务暂时无法访问。',
-                      'submission_uncertain': '未收到可确认的 OpenAI 规划结果。'}
-            if code == 'planner_request_unavailable' and not row.get('plan_reserved_at'):
-                # Only the stateless Worker was contacted. A later scheduled run can retry.
-                status, message = 'waiting_openai', 'Cloudflare 未能准备分镜请求，尚未调用模型，等待重试。'
-            elif code == 'planner_accept_unavailable':
-                status, message = 'needs_attention', '模型已返回分镜，Cloudflare 校验未完成，已阻止重复提交。'
-            else:
-                status, message = 'needs_attention', errors.get(code, 'OpenAI 规划未完成。')
-            http_status = getattr(exc, 'status', None)
-            if isinstance(http_status, int):
-                message += f' (HTTP {http_status})'
-            update(document, row, save, status, 'planning', message, code)
-            return False
-        row['agent_plan'] = plan
-        update(document, row, save, 'plan_ready', 'planning', 'OpenAI 分镜、素材及文案已保存。')
-    else:
-        try:
-            source, character = attach_plan(row, row['agent_plan'], motion, photos)
-        except (KeyError, ValueError, IndexError, StopIteration):
+        consumed = {f.get('trend_id') for f in gallery['items'] if f.get('generation_method') == METHOD}
+        consumed.update(r['trend_id'] for r in rows if r is not row and r.get('trend_id') and r.get('plan_reserved_at'))
+        photos = approved_photos(catalog, site)
+        if named:
+            observed = next((s for s in discovery.get('videos', []) if s.get('id') == named['source_id']), None)
+            selected = named_source(slot, observed)
+            if selected is None:
+                update(document, row, save, 'waiting_material', 'matching', '指定原片缺少可核验的单人动作观察。')
+                return False
+            verified = [selected]
+            motion = [selected] if any(p['material_group'] == selected['material_group'] for p in photos) else []
+        else:
+            verified, motion = capture_inputs(discovery, photos, consumed)
+            row.update(source_scan_count=len(discovery.get('videos', [])), eligible_trend_count=len(verified))
+        if row.get('agent_plan') and not motion:
             update(document, row, save, 'needs_attention', 'planning', '已保存分镜的原片或照片未通过最新核验。', 'plan_outdated')
             return False
+        if not verified:
+            count = row['source_scan_count']
+            update(document, row, save, 'waiting_trend', 'matching', f'已检查 {count} 条候选，等待适合 AI 复刻、已有多个创作者跟拍的未复刻原片。')
+            return False
+        if not motion:
+            update(document, row, save, 'waiting_material', 'matching', '等待能提取动作、已确认造型变化，并有同分组角色照片的原片。')
+            return False
+        if not row.get('agent_plan'):
+            if row.get('plan_reserved_at'):
+                update(document, row, save, 'needs_attention', 'planning', '上次规划调用缺少可恢复结果，已停止重复调用。', 'submission_uncertain')
+                return False
+            if planner is None and not os.environ.get('OPENROUTER_API_KEY'):
+                update(document, row, save, 'waiting_openai', 'planning', '等待 GitHub 配置项目的 OpenRouter 密钥。', 'missing_key')
+                return False
+            def reserve_inference():
+                row['plan_reserved_at'] = now()
+                update(document, row, save, 'agent_planning', 'planning', '正在向 OpenRouter 提交分镜策划请求。')
+
+            try:
+                if not planner and named:
+                    from scripts.agent_film_planner import plan_named_film
+                    planner = plan_named_film
+                plan = (planner or plan_film)(motion, photos, slot=slot, prior_films=gallery['items'],
+                                              before_inference=reserve_inference)
+                source, character = attach_plan(row, plan, motion, photos)
+            except (FilmPlanError, KeyError, ValueError, IndexError, StopIteration) as exc:
+                code = getattr(exc, 'code', 'invalid_output')
+                errors = {'insufficient_quota': '项目的 OpenRouter 余额或额度不足。', 'auth': 'OpenRouter 未接受当前项目凭证。',
+                          'rate_limited': '规划模型当前限流。', 'missing_model': '项目尚未配置可用的 OpenAI 系列模型。',
+                          'no_fit': 'OpenAI 未找到符合要求的原片与角色组合。', 'invalid_output': 'OpenAI 的分镜未通过素材与文案校验。',
+                          'planner_unavailable': 'Cloudflare 上的策划服务暂时无法访问。',
+                          'submission_uncertain': '未收到可确认的 OpenAI 规划结果。'}
+                if code == 'planner_request_unavailable' and not row.get('plan_reserved_at'):
+                    # Only the stateless Worker was contacted. A later scheduled run can retry.
+                    status, message = 'waiting_openai', 'Cloudflare 未能准备分镜请求，尚未调用模型，等待重试。'
+                elif code == 'planner_accept_unavailable':
+                    status, message = 'needs_attention', '模型已返回分镜，Cloudflare 校验未完成，已阻止重复提交。'
+                else:
+                    status, message = 'needs_attention', errors.get(code, 'OpenAI 规划未完成。')
+                http_status = getattr(exc, 'status', None)
+                if isinstance(http_status, int):
+                    message += f' (HTTP {http_status})'
+                update(document, row, save, status, 'planning', message, code)
+                return False
+            row['agent_plan'] = plan
+            update(document, row, save, 'plan_ready', 'planning', 'OpenAI 分镜、素材及文案已保存。')
+        else:
+            try:
+                source, character = attach_plan(row, row['agent_plan'], motion, photos)
+            except (KeyError, ValueError, IndexError, StopIteration):
+                update(document, row, save, 'needs_attention', 'planning', '已保存分镜的原片或照片未通过最新核验。', 'plan_outdated')
+                return False
     try:
         with tempfile.TemporaryDirectory(prefix='idore-trend-remake-') as scratch:
             directory = Path(scratch)
-            if not motion_renderer and named:
+            if not recovering and not motion_renderer and named:
                 from scripts.run_pipeline import render_named_motion
                 motion_renderer = render_named_motion
-            raw = (motion_renderer or render_agent_motion)(document, row, source, character, directory)
+            if recovering and not motion_renderer:
+                from scripts.run_pipeline import render_motion_file
+                raw = render_motion_file(document, row, character, directory)
+            else:
+                raw = (motion_renderer or render_agent_motion)(document, row, source, character, directory)
             if raw is None:
                 return False
             update(document, row, save, 'rendering_sequence', 'edit', '动作复刻已完成，正在按 OpenAI 分镜剪辑并加字幕。')

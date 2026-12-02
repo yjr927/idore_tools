@@ -38,10 +38,14 @@ def classified(video):
 
 
 def match_character(video, characters):
+    from scripts.generation_policy import character_allowed, load_generation_policy
     group, cast = classified(video)
     if group not in ('male', 'female', 'mixed') or cast not in ('solo', 'group'):
         return None, 'waiting_classification', '等待确认男生／女生素材分组和人数。'
-    matches = [c for c in characters if c.get('enabled') is True
+    if cast == 'group':
+        duo = ' + '.join(load_generation_policy()['duo_character_groups'])
+        return None, 'waiting_material', '双人素材固定为 ' + duo + '；等待双人动作提取与生成支持，暂不提交。'
+    matches = [c for c in characters if c.get('enabled') is True and character_allowed(c)
         and c.get('material_group') == group and c.get('cast_type') == cast]
     if not matches:
         return None, 'waiting_material', '等待同分组、同人数的角色素材。'
@@ -62,6 +66,7 @@ def match_character(video, characters):
 
 
 def sync_queue(document, discovery, characters, today=None):
+    from scripts.generation_policy import character_identity
     today = today or datetime.now(ZoneInfo('America/New_York')).date().isoformat()
     items = document.setdefault('items', [])
     index = {i['source_id']: i for i in items if i.get('source_id')}
@@ -95,7 +100,7 @@ def sync_queue(document, discovery, characters, today=None):
         item = prior or {'id': 'task-' + source_id.removeprefix('tiktok-'), 'created_at': now()}
         item.update(source_id=source_id, source_url=video['url'], title=video.get('title', '动作跟拍')[:200],
                     material_group=group, cast_type=cast, status=status, stage='matching', message=message,
-                    character=character['name'] if character else '',
+                    character=character_identity(character) if character else '',
                     character_id=character['id'] if character else '',
                     character_image=character.get('image_url', '') if character else '',
                     transformation=video.get('transformation', 'unknown'),

@@ -18,7 +18,7 @@ const castLabels = { solo: '单人', group: '多人', unknown: '人数待确认'
 const transformationLabels = { makeup: '变妆', outfit: '换装', makeup_and_outfit: '变妆 + 换装', none: '无变妆 / 换装', unknown: '变装情况待确认' };
 const favoriteKey = 'idore-tiktok-discovery-favorites-v1';
 let data = { videos: [], runs: [] };
-const trendViews = { collected: '全部采集', qualified: '已达榜单门槛', named: '用户点名' };
+const trendViews = { collected: '全部采集', qualified: '可复刻玩法', named: '用户点名' };
 function trendViewFromUrl() {
   const selected = new URLSearchParams(location.search).get('view');
   return Object.hasOwn(trendViews, selected) ? selected : 'qualified';
@@ -309,7 +309,7 @@ function videoCard(video) {
   body.append(el('p', 'card-author', `@${canonical.author} · ${kindLabels[video.kind] || '玩法待分类'}`));
   body.append(el('h3', '', video.title || 'TikTok 公开视频候选'));
   const tags = classification(video);
-  tags.append(el('span', '', video.qualified_trend === true ? '已达榜单门槛' : '未入榜'));
+  tags.append(el('span', '', video.qualified_trend === true ? '可复刻 · 已核验跟拍' : '复刻依据待核验'));
   if (isNamed(video)) tags.prepend(el('span', 'topic-tag', '用户点名'));
   body.append(tags);
   const observations = el('details', 'related-examples');
@@ -446,7 +446,7 @@ function renderVideos() {
   empty.append(el('span', 'empty-icon', onlyFavorites ? '☆' : '⌕'));
   const missing = {
     collected: '尚无已采集的原片',
-    qualified: '当前没有达到榜单门槛的原片',
+    qualified: '当前没有已核验可复刻及跟拍证据的原片',
     named: namedListAvailable ? '当前没有已采集的点名原片' : '点名清单暂时不可用'
   };
   empty.append(el('h3', '', valid.length ? '当前筛选没有匹配的原片' : missing[trendView]));

@@ -4,8 +4,8 @@
 Input v1 has exactly schema_version, run_id, observed_at, status, message, videos.
 Each video has exactly url, title, kind, original_watched, motion_summary, checks,
 recreation_notes, published_at, published_text, metrics, related_videos, music_name.
-Input v3 adds the two original public metric labels and enforces both audience
-thresholds plus two independently watched remakes. Existing v1/v2 runs can replay.
+Input v3 adds optional original public metric labels and requires observed motion
+feasibility plus two independently watched remakes. Existing v1/v2 runs can replay.
 Input v2 adds trend_category, material_group and transformation to each video;
 it selects at most four videos and two per topic per America/New_York day.
 Same-day rechecks keep the existing reservation. Reservations outlive run history.
@@ -35,9 +35,9 @@ import sys
 from zoneinfo import ZoneInfo
 
 try:
-    from scripts.trend_quality import PublicPageError, canonical_video, eligible_trend
+    from scripts.trend_quality import PublicPageError, canonical_video, eligible_trend, observed_count_matches, reproducible_observation
 except ModuleNotFoundError:  # CLI entry point from scripts/
-    from trend_quality import PublicPageError, canonical_video, eligible_trend
+    from trend_quality import PublicPageError, canonical_video, eligible_trend, observed_count_matches, reproducible_observation
 
 
 TOP_KEYS = {"schema_version", "run_id", "observed_at", "status", "message", "videos"}
@@ -198,7 +198,11 @@ def validate_payload(payload):
                 "note": public_text(example["note"], "跟拍 note", 500)})
         if version == 3:
             displays = exact_object(video["metric_display"], {"views", "likes"}, "metric_display")
-            classification["metric_display"] = {k: public_text(v, "metric_display", 40, True) for k, v in displays.items()}
+            classification["metric_display"] = {k: None if v is None else public_text(v, "metric_display", 40)
+                                                for k, v in displays.items()}
+            for key, label in classification["metric_display"].items():
+                if label and metrics[key] is not None and not observed_count_matches(label, metrics[key]):
+                    raise WorkResultError("页面指标文字与对应数值不一致；没有看到的指标应填写 null。")
         cleaned.append({**classification, "url": url, "title": public_text(video["title"], "title", 300, True),
             "kind": kind, "original_watched": seen_original,
             "motion_summary": public_text(video["motion_summary"], "motion_summary", 2000),
@@ -207,7 +211,7 @@ def validate_payload(payload):
             "metrics": metrics, "related_videos": related_clean,
             "music_name": public_text(video["music_name"], "music_name", 300)})
         if version == 3 and not eligible_trend(cleaned[-1]):
-            raise WorkResultError("趋势需要核实原片播放至少 1,000,000、点赞至少 100,000，以及两位其他创作者的同玩法复刻。")
+            raise WorkResultError("候选需实看原片、记录人数及可复刻的动作依据，并核实至少两位不同其他创作者的同玩法跟拍。")
     return {**({"action_required": "human_verification"} if intervention else {}), "schema_version": version, "run_id": ident, "observed_at": stamp, "status": status,
             "message": message, "videos": cleaned}
 
@@ -224,6 +228,9 @@ def normalized_video(video, stamp):
     trend = video["original_watched"] and len(other_authors) >= 2
     note = video["motion_summary"] if video["original_watched"] else "原片尚未观看；动作与跟拍仍待核验。"
     quality = {"qualified_trend": eligible_trend(video)} if "metric_display" in video else {}
+    if "metric_display" in video:
+        motion = reproducible_observation(video)
+        trend = eligible_trend(video)
     return {**copy.deepcopy(video), **quality, "id": "tiktok-" + video_id, "video_id": video_id,
         "author": author, "kinds": [video["kind"]], "url": url,
         "first_seen_at": stamp, "last_seen_at": stamp, "duration": None, "music_id": "",
@@ -347,7 +354,7 @@ def merge_work_results(previous, payload):
         replay = isinstance(imports, dict) and ident in imports or any(isinstance(r, dict)
             and ident in (r.get("id"), r.get("run_id")) for r in previous.get("runs", []))
         if not replay:
-            raise WorkResultError("新的非空采集必须使用 v3，附上原片的两个指标和跨作者复刻证据。")
+            raise WorkResultError("新的非空采集必须使用 v3，附上原片动作观察、可复刻依据和跨作者跟拍证据。")
     return _merge_observation(previous, clean)
 
 

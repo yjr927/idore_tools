@@ -19,9 +19,9 @@ from urllib.parse import urlencode, urlsplit
 import uuid
 
 DEFAULT_QUERIES = (
-    ("hands", "easy solo hand dance trend"),
-    ("transition", "solo outfit transition trend"),
-    ("pov", "solo expression lip sync trend"),
+    ("hands", "easy hand dance trend"),
+    ("transition", "outfit transition trend"),
+    ("hands", "duo synchronized hand dance trend"),
 )
 MAX_QUERIES = 3
 MAX_VIDEOS = 8
@@ -135,9 +135,9 @@ def build_result(previous, new_rows, reports, started_at, finished_at, failure=N
         status, message = "failed", failure
     elif found:
         status = "succeeded" if successes == len(reports) else "partial"
-        message = f"已核实 {found} 条达到播放、点赞和复刻门槛的趋势，新增 {added} 条。"
+        message = f"已核实 {found} 条动作可复刻且有不同创作者跟拍的候选，新增 {added} 条。"
     elif leads:
-        status, message = "empty", f"发现 {leads} 条搜索线索，均缺少可核实的播放、点赞或跨作者复刻证据。"
+        status, message = "empty", f"发现 {leads} 条搜索线索，均缺少原片实看、可复刻动作依据或不同创作者跟拍证据。"
     elif blocked:
         status, message = "blocked", "TikTok 公开页面未返回可读取的视频列表；可能需要登录或人工验证。已有候选保留。"
     elif successes:

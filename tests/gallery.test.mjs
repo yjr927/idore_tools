@@ -70,6 +70,17 @@ test('older references show the exact missing classification and preserve materi
   assert.equal(referenceBlocker({status:'waiting_material', message:'等待同分组、同人数的角色素材。'}), '等待同分组、同人数的角色素材。');
 });
 
+test('a commissioned character remake counts as a film without claiming a verified trend', () => {
+  const record = {...film('b', '2026-12-01T17:00:00Z', 'character_remake'),
+    selection_basis:'user_requested_remake', trend_verified:false,
+    source_url:'https://www.tiktok.com/@bizzyboom/video/7706633304702848276'};
+  const {filmNotes} = vm.runInContext('({filmNotes})', context);
+  const notes = filmNotes(record);
+  assert.equal(notes.remake, true);
+  assert.equal(notes.trend, false);
+  assert.equal(dailyOutput(validFilms([record]), {connected:false}, Date.parse(record.generated_at)).generated, 1);
+});
+
 test('a named date counts only the scheduled sources and distinct slots, with true inbox receipts', () => {
   const date = '2026-11-23', stamp = date + 'T15:30:00Z';
   const ref = (label, id) => ({title: label, slot: date + '-' + label, source_id: 'tiktok-' + id, url: 'https://www.tiktok.com/@demo/video/' + id});

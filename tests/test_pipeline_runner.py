@@ -29,7 +29,7 @@ class PipelineRunnerTests(unittest.TestCase):
         for name in ('creations', 'characters'):
             (self.site / ('data/' + name + '.json')).write_text('{"items":[]}')
         (self.site / 'data/discovery.json').write_text('{"runs":[],"videos":[]}')
-        self.character = {'id': 'kai', 'name': 'KAI', 'material_group': 'male',
+        self.character = {'id': 'kai', 'name': 'KAI', 'character_group':'Matthew', 'material_group': 'male',
                           'cast_type': 'solo', 'enabled': True,
                           'image_url': 'https://example.com/kai.png'}
 
@@ -251,11 +251,33 @@ class PipelineRunnerTests(unittest.TestCase):
         self.assertEqual(code, 1)
         paid_render.assert_not_called()
 
+    def test_completed_character_remake_can_be_reviewed_but_not_rerendered_or_recopied(self):
+        original = self.approved()
+        original.update(status='pending_review', generation_method='character_remake',
+                        agent_plan={'photo_ids':['matthew']}, approval={'status':'pending'})
+        touch(original)
+        with patch.object(runner,'send_draft') as send, patch.object(runner,'generate_video') as generate, \
+                patch.object(runner,'copy_for') as copy_call:
+            code, saved = self.run_action(copy.deepcopy(original),'approve',caption='Matthew caught the beat.',hashtags='#Matthew #CharacterEdit')
+            self.assertEqual(code,0)
+            self.assertEqual(saved['items'][0]['status'],'approved')
+            send.assert_called_once()
+            code, saved = self.run_action(copy.deepcopy(original),'reject')
+            self.assertEqual(code,0)
+            self.assertEqual(saved['items'][0]['status'],'rejected')
+            for action in ('copy','retry'):
+                code, saved = self.run_action(copy.deepcopy(original),action)
+                self.assertEqual(code,1)
+                self.assertEqual(saved['last_error']['code'],'not_ready')
+            generate.assert_not_called()
+            copy_call.assert_not_called()
+
     def test_planned_motion_rechecks_real_evidence_and_returns_unarchived_clip(self):
         source_id = '1234567890123456789'
         source = {'id': 'tiktok-' + source_id, 'url': 'https://www.tiktok.com/@one/video/' + source_id,
                   'material_group': 'male', 'original_watched': True, 'source_kind': 'chatgpt_work',
-                  'checks': {'solo': True}, 'kind': 'hands', 'transformation': 'none', 'motion_summary': 'arm swing',
+                  'checks': {'solo': True, 'fixed_camera': True}, 'kind': 'hands', 'transformation': 'none', 'motion_summary': 'arm swing',
+                  'recreation_notes': 'Follow the repeated arm swing in a fixed shot.',
                   'metrics': {'views': 1500000, 'likes': 120000}, 'metric_display': {'views': '1.5M', 'likes': '120K'},
                   'related_videos': [{'url': f'https://www.tiktok.com/@peer{p}/video/123456789012345670{p}',
                                       'original_watched': True, 'same_pattern': True, 'note': 'Repeated arm swing'}
@@ -264,7 +286,7 @@ class PipelineRunnerTests(unittest.TestCase):
         character = dict(self.character, sha256='a' * 64, auto_match_eligible=True)
         scratch = Path(self.tmp.name)
         with patch.object(runner, 'render_motion_file', return_value=scratch / 'unedited.mp4') as motion:
-            for changes, image in [({'metrics': {'views': 999, 'likes': 120000}}, character),
+            for changes, image in [({'recreation_notes': ''}, character),
                                    ({}, dict(character, material_group='female')),
                                    ({}, dict(character, id='alternate'))]:
                 with self.subTest(changes=changes, image=image['id']), self.assertRaises(PipelineError):

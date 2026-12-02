@@ -23,14 +23,15 @@ class AgentMotionTests(unittest.TestCase):
         (self.site / 'data').mkdir()
         raw = b'fixture for verified file identity'
         (self.site / 'characters/a.png').write_bytes(raw)
-        self.photo = dict(id='role-a', name='Rin', ip='Example', cast_type='solo', material_group='male',
+        self.photo = dict(id='role-a', name='Rin', character_group='Matthew', ip='Example', cast_type='solo', material_group='male',
              asset_kind='portrait', enabled=True, auto_match_eligible=True, auto_match_blockers=[],
              sha256=hashlib.sha256(raw).hexdigest(), image_url='https://raw.githubusercontent.com/'
              + editor.REPOSITORY + '/' + 'a'*40 + '/site/characters/a.png')
         self.source = dict(id='tiktok-7700000000000000000', url='https://www.tiktok.com/@s/video/7700000000000000000',
              source_kind='chatgpt_work', original_watched=True, title='Sleeve tug', material_group='male',
-             kind='hands', transformation='none', checks={'solo':True}, metrics={'views':1000000, 'likes':100000},
+             kind='hands', transformation='none', checks={'solo':True,'fixed_camera':True}, metrics={'views':1000000, 'likes':100000},
              metric_display={'views':'1,000,000','likes':'100,000'}, motion_summary='A turn, then a sleeve tug.',
+             recreation_notes='Repeat the visible turn and sleeve tug with the character in a fixed camera shot.',
              last_seen_at='2026-11-22T14:00:00Z', related_videos=[dict(
                  url=f'https://www.tiktok.com/@p{i}/video/{7700000000000000000+i}', same_pattern=True,
                  original_watched=True,note='Same turn and sleeve tug.') for i in (1, 2)])
@@ -157,8 +158,8 @@ class AgentMotionTests(unittest.TestCase):
         self.assertEqual(row['source_peers'],[])
 
     def test_only_vetted_sources_with_approved_same_group_role_can_reach_openai(self):
-        for changes, status in [({'metric_display':{}}, 'waiting_trend'), ({'checks':{'solo':False}}, 'waiting_material'),
-            ({'material_group':'female'},'waiting_material'), ({'kind':'pov'},'waiting_material'),
+        for changes, status in [({'recreation_notes':''}, 'waiting_trend'), ({'checks':{'solo':False,'fixed_camera':True}}, 'waiting_material'),
+            ({'material_group':'female'},'waiting_material'), ({'kind':'pov'},'waiting_trend'),
             ({'transformation':'unknown'},'waiting_material')]:
             original = copy.deepcopy(self.source)
             self.source.update(changes)
@@ -185,6 +186,25 @@ class AgentMotionTests(unittest.TestCase):
         self.assertEqual(self.renderer.call_count, 2)
         self.assertEqual(len(self.doc['items']), 1)
         self.assertEqual(self.doc['items'][0]['source_peers'][0]['creator'], 'p1')
+
+    def test_existing_remote_job_recovers_its_saved_character_after_casting_policy_changes(self):
+        self.assertFalse(self.run_slot())
+        row = self.doc['items'][0]
+        row.update(remote_id='provider-existing', character='Kai', character_id=self.photo['id'],
+                   source_id=self.source['id'], character_image=self.photo['image_url'],
+                   motion_binding=[self.source['id'],self.source['url'],self.photo['id'],self.photo['sha256']])
+        self.photo.update(enabled=False,character_group='Kai')
+        self.renderer.reset_mock()
+        self.assertFalse(self.run_slot())
+        self.planner.assert_called_once()
+        self.renderer.assert_called_once()
+        self.assertEqual(self.renderer.call_args.args[3]['name'],'Kai')
+        self.assertEqual(row['remote_id'],'provider-existing')
+        row['motion_binding'][-1]='0'*64
+        self.renderer.reset_mock()
+        self.assertFalse(self.run_slot())
+        self.renderer.assert_not_called()
+        self.assertEqual(row['error_code'],'stale_plan')
 
     def test_worker_request_failure_leaves_no_model_reservation(self):
         self.planner.side_effect = FilmPlanError('planner_request_unavailable')

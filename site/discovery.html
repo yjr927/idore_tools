@@ -11,7 +11,7 @@
   <link rel="icon" type="image/svg+xml" href="./mark.svg">
   <link rel="stylesheet" href="./styles.css?v=20261115-classification-v3">
   <link rel="stylesheet" href="./studio-shell.css?v=library-1">
-  <script defer src="./app.js?v=gallery-trend-views-1"></script>
+  <script defer src="./app.js?v=reproducible-trends-20261201"></script>
 </head>
 <body class="library-discovery">
   <header class="idore-header">
@@ -46,12 +46,12 @@
         <section class="status-panel" id="collection-status" aria-labelledby="status-heading" aria-live="polite">
           <div class="status-icon" aria-hidden="true">◷</div><div class="status-content"><div class="status-title"><h2 id="status-heading">正在读取采集记录</h2><span class="state-pill" id="status-pill">加载中</span></div><p id="status-message">读取已发布的数据文件，不会在你的电脑启动采集。</p><div class="status-dates"><span class="status-timezone">纽约时间（America/New_York）</span><span><span id="last-attempt-label">最近尝试</span> <strong id="last-attempt">—</strong></span><span><span id="last-success-label">最近取得结果</span> <strong id="last-success">—</strong></span></div><details id="source-details"><summary>查看来源与任务说明</summary><div id="source-report"></div><p>Work 观看原片并保存观察 → 提交到 GitHub → 发布到网站。Work 数据提交后，这里才会显示新记录；刷新按钮只读取已发布结果，不能启动 Work。本页不表示已启用每日任务。</p><p>匿名公开页面采集可单独在 GitHub Actions 启动；读取失败时会保留之前的候选。</p><a href="https://github.com/yjr927/idore_tools/blob/main/docs/CHATGPT_WORK.md" target="_blank" rel="noopener noreferrer">查看 Work 采集说明 ↗</a><br><a href="https://github.com/yjr927/idore_tools/actions" target="_blank" rel="noopener noreferrer">查看 GitHub 发布与采集记录 ↗</a></details></div>
         </section>
-        <div class="notice"><span aria-hidden="true">ⓘ</span><p><strong>榜单门槛</strong>为原片至少 100 万播放、10 万点赞，并已观看两位不同创作者的同玩法跟拍。指标按采集时的页面记录。</p></div>
+        <div class="notice"><span aria-hidden="true">ⓘ</span><p><strong>可复刻玩法</strong>看动作是否适合 AI 复刻，并核实至少两位其他创作者的同玩法跟拍。单人、双人都可收录，不设播放量或点赞量门槛。</p></div>
         <section id="candidates" aria-labelledby="candidate-heading">
-          <div class="section-top"><div class="section-title"><h2 id="candidate-heading">已达榜单门槛</h2><span class="count-pill" id="result-count">0 条</span></div><label class="favorite-control"><input type="checkbox" id="favorites-filter">只看收藏</label></div>
+          <div class="section-top"><div class="section-title"><h2 id="candidate-heading">可复刻玩法</h2><span class="count-pill" id="result-count">0 条</span></div><label class="favorite-control"><input type="checkbox" id="favorites-filter">只看收藏</label></div>
           <div class="topic-filter" role="group" aria-label="视频收录范围">
             <button type="button" class="tab" data-trend-view="collected" aria-pressed="false">全部采集</button>
-            <button type="button" class="tab active" data-trend-view="qualified" aria-pressed="true">已达榜单门槛</button>
+            <button type="button" class="tab active" data-trend-view="qualified" aria-pressed="true">可复刻玩法</button>
             <button type="button" class="tab" data-trend-view="named" aria-pressed="false">用户点名</button>
           </div>
           <p id="named-source-warning" class="candidate-order-note" role="status" hidden>点名清单暂时无法读取。请刷新已发布结果。</p>

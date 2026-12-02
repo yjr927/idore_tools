@@ -25,7 +25,7 @@ const queueLabels = {
   plan_ready: '分镜已完成', waiting_trend: '等待达标趋势', waiting_openai: '等待 OpenAI 策划', agent_planning: 'OpenAI 正在选角和写分镜',
   rejected: '已退回制作'
 };
-const productionMethods = new Set(['agent_motion', 'photo_sequence', 'original_character_edit', 'named_reference_motion']);
+const productionMethods = new Set(['agent_motion', 'photo_sequence', 'original_character_edit', 'named_reference_motion', 'character_remake']);
 const problemLabels = {
   reconnect_required: '请重新授权 TikTok。', catalog_unavailable: '暂时无法读取成片库。',
   media_unavailable: '暂时无法读取视频文件。', delivery_uncertain: '有一条投递需要核实。',
@@ -101,6 +101,7 @@ function sourceLink(label, url) {
 function filmNotes(record, task) {
   const approvedTrend = record.generation_method === 'agent_motion' && record.sequence_type === 'trend_remake' && record.planner === 'openai';
   const selected = record.generation_method === 'named_reference_motion' && record.selection_basis === 'user_selected_reference';
+  const remake = record.generation_method === 'character_remake' && record.selection_basis === 'user_requested_remake';
   const source = tiktokSource(record.source_url) || tiktokSource(task?.source_url);
   const caption = trimmed(record.caption || task?.caption, 2200);
   const tags = (Array.isArray(record.hashtags) ? record.hashtags : []).filter(t => typeof t === 'string' && /^#[\p{L}\p{N}_]{1,80}$/u.test(t));
@@ -113,7 +114,7 @@ function filmNotes(record, task) {
   return {
     hook: trimmed(record.hook, 400), caption, publication, tags, source,
     sourceTitle: trimmed(record.source_title, 180), group: trimmed(record.material_group || task?.material_group, 12),
-    trend: approvedTrend, selected, views: record.source_metrics?.views, likes: record.source_metrics?.likes,
+    trend: approvedTrend, selected, remake, views: record.source_metrics?.views, likes: record.source_metrics?.likes,
     viewsDisplay: trimmed(record.source_metric_display?.views, 40), likesDisplay: trimmed(record.source_metric_display?.likes, 40),
     peerCount: record.peer_count, peers: [...peers.values()], observed: record.source_observed_at
   };
@@ -153,7 +154,7 @@ function updateNotes(saved, notes) {
   if (group) details.append(node('p', 'film-credit', '所选素材 · ' + group));
   if (notes.source) {
     const line = node('p', 'film-credit');
-    line.append(sourceLink((notes.selected ? '指定原片 ↗ ' : '趋势原片 ↗ ') + (notes.sourceTitle || '@' + notes.source.creator), notes.source.url));
+    line.append(sourceLink((notes.remake ? '复用动作原片 ↗ ' : notes.selected ? '指定原片 ↗ ' : '趋势原片 ↗ ') + (notes.sourceTitle || '@' + notes.source.creator), notes.source.url));
     details.append(line);
   }
   if (notes.trend && notes.source) {
@@ -327,6 +328,7 @@ function filmStatus(film) {
   const receipt = receiptFor(film);
   if (receipt) return receiptLabels[receipt.state];
   if (film.kind === 'api_test') return ['测试片 · 仅预览', ''];
+  if ((queue || []).some(item => item.sha256 === film.sha && item.status === 'pending_review')) return ['已生成 · 待审核', ''];
   if (!feed?.connected) return ['已生成 · 回执需连接沙盒', ''];
   return ['已生成 · 暂无投递回执', ''];
 }
@@ -459,7 +461,7 @@ function dailyOutput(films, accountFeed, now = Date.now(), schedule = namedSched
   const named = schedule?.references || [];
   const groups = schedule?.date === today
     ? named.map(ref => completed.filter(film => matchesNamed(film.record, ref))).filter(group => group.length)
-    : completed.filter(film => ['agent_motion', 'original_character_edit'].includes(film.record.generation_method) ||
+    : completed.filter(film => ['agent_motion', 'original_character_edit', 'character_remake'].includes(film.record.generation_method) ||
         named.some(ref => matchesNamed(film.record, ref))).map(film => [film]);
   const delivered = accountFeed?.connected
     ? groups.filter(group => group.some(film => ['delivered', 'published'].includes(accountFeed.receipts?.[film.sha]?.state))).length

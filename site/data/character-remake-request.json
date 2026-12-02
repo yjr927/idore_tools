@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "request_id": "matthew-bizzyboom-20261201",
+  "source_film_id": "video-36dc967ec3fc7e4cd1060f94",
+  "character_asset_id": "material-1c7c4c0ab1c82e5b44bd8b6d",
+  "allow_paid": true,
+  "model": "bytedance/seedance-2.5",
+  "planner_model": "openai/gpt-5.4-mini"
+}

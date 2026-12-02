@@ -6,7 +6,7 @@ from scripts.pipeline_state import PipelineError, approve, approved_content, mat
 
 class PipelineStateTests(unittest.TestCase):
     def setUp(self):
-        self.character = {'id': 'kai', 'name': 'KAI', 'material_group': 'male', 'cast_type': 'solo', 'enabled': True}
+        self.character = {'id': 'kai', 'name': 'KAI', 'character_group':'Matthew', 'material_group': 'male', 'cast_type': 'solo', 'enabled': True}
         self.video = {'id': 'tiktok-7706633304702848276', 'url': 'https://www.tiktok.com/@bizzyboom/video/7706633304702848276',
             'material_group': 'male', 'checks': {'solo': True}, 'transformation': 'none', 'original_watched': True,
             'kind': 'hands', 'source_kind': 'chatgpt_work', 'last_seen_at': '2026-11-16T13:00:00Z'}
