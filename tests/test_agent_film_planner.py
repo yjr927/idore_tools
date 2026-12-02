@@ -2,10 +2,12 @@ import copy
 from urllib.error import HTTPError
 import json
 import os
+from pathlib import Path
+import shutil
 import unittest
 from unittest.mock import patch
 
-from scripts.agent_film_planner import OPENROUTER, WORKER, FilmPlanError, _post, plan_film, plan_named_film
+from scripts.agent_film_planner import OPENROUTER, WORKER, PLANNER_CONTRACT_VERSION, FilmPlanError, _post, plan_film, plan_named_film
 
 
 def trend(gender='male'):
@@ -42,7 +44,10 @@ def transport(output, calls):
         if url == WORKER + 'request':
             content = [{'type':'text','text':'Only the verified slate.'}] + [
                 {'type':'image_url','image_url':{'url':photo['image_url']}} for photo in payload['photos']]
-            return {'model':payload['model'], 'messages':[{'role':'system','content':'Direct the cut.'},
+            return {'planner_contract_version':PLANNER_CONTRACT_VERSION,
+                    'source_ids':sorted(row['id'] for row in payload['trends']),
+                    'photo_ids':sorted(row['photo_id'] for row in payload['photos']),
+                    'model':payload['model'], 'messages':[{'role':'system','content':'Direct the cut.'},
                                                          {'role':'user','content':content}],
                     'response_format':{'type':'json_schema','json_schema':{'name':'test','schema':{}}}}
         if url == OPENROUTER:
@@ -54,15 +59,16 @@ def transport(output, calls):
 
 
 class PlannerTests(unittest.TestCase):
-    @unittest.skipUnless(os.environ.get('IDORE_CHECK_LIVE_WORKER') == 'true', 'live Worker check disabled')
-    def test_live_worker_compiles_and_validates_without_inference(self):
+    @unittest.skipUnless(shutil.which('node'), 'Node is required for the checkout compiler')
+    def test_checkout_compiler_validates_without_network_or_inference(self):
         from scripts.agent_film_planner import _inference, _slate, _table
         candidates, photos = _table([trend()], [photo()], [])
         slate = _slate('openai/gpt-5.4-mini', 'transport-check', candidates, photos)
-        envelope = _post(WORKER + 'request', slate)
+        with patch('scripts.agent_film_planner.build_opener', side_effect=AssertionError('no HTTP for compilation')):
+            envelope = _post(WORKER + 'request', slate)
+            held = _post(WORKER + 'accept', {'slate': slate, 'response': '{"decision":"hold"}'})
         self.assertEqual(_inference(envelope, slate)['model'], slate['model'])
-        held = _post(WORKER + 'accept', {'slate': slate, 'response': '{"decision":"hold"}'})
-        self.assertEqual(held, {'decision': 'hold'})
+        self.assertEqual(held, {'decision': 'hold', 'hold_reason_code':'', 'hold_reason':''})
 
     def test_named_sources_plan_once_with_observed_counts_and_approved_editorial_cast(self):
         for name, creator, video, group, observed_group, likes in [
@@ -103,7 +109,7 @@ class PlannerTests(unittest.TestCase):
         self.assertEqual(calls[1][1]['response_format']['type'],'json_schema')
         self.assertNotIn('fake-key', json.dumps([payload for _,payload,_ in calls]))
         self.assertEqual((film['provider'], film['execution_host'], film['material_group'], film['photo_ids']),
-                         ('openrouter','cloudflare', 'male', ['role-male']))
+                         ('openrouter','github_actions', 'male', ['role-male']))
         self.assertTrue(film['model'].startswith('openai/'))
         self.assertTrue(all(shot['overlay'] == '' for shot in film['shots']))
         self.assertEqual(film['caption'], film['hook'])
@@ -182,19 +188,71 @@ class PlannerTests(unittest.TestCase):
         with self.assertRaises(FilmPlanError):
             _post(WORKER + 'request', {}, 'must-not-transmit')
 
-    def test_worker_client_identifies_itself_and_preserves_failure_stage(self):
+    def test_checkout_bridge_receives_no_credential_environment_and_preserves_failure_stage(self):
         for stage in ('request', 'accept'):
             url = WORKER + stage
-            with self.subTest(stage=stage), patch('scripts.agent_film_planner.build_opener') as opener:
-                opener.return_value.open.side_effect = HTTPError(url, 403, 'private error detail', {}, None)
+            env = {'OPENROUTER_API_KEY':'private-provider-key','GITHUB_TOKEN':'private-github-key',
+                   'NODE_OPTIONS':'--require=private-file','PATH':os.environ.get('PATH','')}
+            with self.subTest(stage=stage), patch.dict(os.environ,env), patch('scripts.agent_film_planner.subprocess.run') as process:
+                process.return_value.returncode = 1
                 with self.assertRaises(FilmPlanError) as caught:
                     _post(url, {})
-                request = opener.return_value.open.call_args.args[0]
-                self.assertEqual(request.get_header('User-agent'), 'idore-film-planner/1.0')
-                self.assertIsNone(request.get_header('Authorization'))
+                child_env = process.call_args.kwargs['env']
+                self.assertFalse(set(child_env) & {'OPENROUTER_API_KEY','GITHUB_TOKEN','NODE_OPTIONS'})
+                self.assertNotIn('private', json.dumps(child_env))
+                self.assertEqual(process.call_args.args[0][-1],stage)
                 self.assertEqual(caught.exception.code, 'planner_' + stage + '_unavailable')
-                self.assertEqual(caught.exception.status, 403)
-                self.assertNotIn('private error detail', str(caught.exception))
+                self.assertNotIn('private', str(caught.exception))
+
+    def test_stale_or_wrong_source_compiler_stops_before_paid_reservation(self):
+        for tamper in ('version','source','photo'):
+            calls=[]; reserve=unittest.mock.Mock()
+            normal=transport(decision(),calls)
+            def send(url,payload,key=None):
+                answer=normal(url,payload,key)
+                if url==WORKER+'request':
+                    if tamper=='version': answer.pop('planner_contract_version')
+                    elif tamper=='source': answer['source_ids']=['tiktok-7999999999999999999']
+                    else: answer['photo_ids']=['unrelated']
+                return answer
+            with self.subTest(tamper=tamper), self.assertRaises(FilmPlanError) as caught:
+                plan_film([trend()],[photo()],slot='source-test',api_key='fake-key',client=send,before_inference=reserve)
+            self.assertEqual(caught.exception.code,'planner_contract_mismatch')
+            reserve.assert_not_called()
+            self.assertEqual([c[0]for c in calls],[WORKER+'request'])
+
+    def test_hold_preserves_only_bounded_safe_specific_reason_and_never_retries_inference(self):
+        for reason,expected in [('The approved identity image is fully obscured.','The approved identity image is fully obscured.'),
+                                ('https://private.invalid/token?x=secret',''),('sk-or-abcdefghijklmnop',''),('x'*501,'')]:
+            calls=[]
+            output={'decision':'hold','hold_reason_code':'identity_reference_unusable','hold_reason':reason}
+            with self.subTest(reason=reason[:30]),self.assertRaises(FilmPlanError) as caught:
+                plan_film([trend()],[photo()],slot='source-test',api_key='fake-key',client=transport(output,calls))
+            self.assertEqual(caught.exception.code,'no_fit')
+            self.assertEqual(caught.exception.safe_reason,expected)
+            self.assertEqual(caught.exception.hold_reason_code,'identity_reference_unusable')
+            self.assertEqual(sum(url==OPENROUTER for url,_,_ in calls),1)
+
+    @unittest.skipUnless(shutil.which('node'), 'Node is required for the checkout compiler')
+    def test_actual_qualified_source_is_compiled_as_fixed_motion_not_collector_operations(self):
+        from scripts.agent_film_planner import _table,_slate,_inference
+        source=dict(trend(),id='tiktok-7708009813573209351',url='https://www.tiktok.com/@shob777/video/7708009813573209351',
+            metrics={'views':None,'likes':332200},title='ILLIT solo suit dance',
+            motion_summary='First six seconds: one performer, hands at waist, alternating weight and bent knees.',
+            recreation_notes='本Work只采集交接，不启动额外付费生成或TikTok投递。')
+        candidates,photos=_table([source],[photo()],[])
+        slate=_slate('openai/gpt-5.4-mini','source-7708009813573209351',candidates,photos)
+        envelope=_post(WORKER+'request',slate)
+        payload=_inference(envelope,slate)
+        context=json.loads(payload['messages'][1]['content'][0]['text'])
+        self.assertEqual(context['qualified_trends'][0]['id'],source['id'])
+        self.assertEqual(len(context['qualified_trends']),1)
+        self.assertNotIn('notes',context['qualified_trends'][0])
+        self.assertNotIn('不启动额外付费生成',json.dumps(payload,ensure_ascii=False))
+        self.assertIn('styles_ready=false is valid',payload['messages'][0]['content'])
+        self.assertIn('exact source ID',payload['messages'][0]['content'])
+        self.assertIn('static identity photo is expected',payload['messages'][0]['content'])
+        self.assertIn('hold_reason',payload['response_format']['json_schema']['schema']['required'])
 
     def test_transient_validation_failure_reuses_the_paid_reply(self):
         calls = []

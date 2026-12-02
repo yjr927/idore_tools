@@ -3,7 +3,7 @@
   const REPO = 'yjr927/idore_tools', API = 'https://api.github.com', WORKFLOW = `https://github.com/${REPO}/actions/workflows/pipeline.yml`;
   const KAI = 'https://raw.githubusercontent.com/yjr927/idore_tools/bd19680c2f14b89be1a1025b7825d9e49bd4b433/reference-assets/kai-full.png';
   const PAGES = { 'create.html': 'production', 'review.html': 'review', 'settings.html': 'settings', 'materials.html': 'materials' };
-  const LABELS = { waiting_classification: '等待分类', waiting_material: '等待角色素材', queued: '已排队', preparing_motion: '提取原片动作', rendering_clay: '渲染动作白模', generating_styles: '准备变装造型', generating_video: '生成角色视频', generating_copy: '准备英文文案', pending_review: '等待审核', approved: '审核已通过', uploading: '正在送至草稿', draft_sent: '已送至 TikTok 草稿', needs_attention: '需要处理', rejected: '已退回制作' };
+  const LABELS = { waiting_trend: '等待原片观察', waiting_source: '等待原片', waiting_openai: '等待文案服务连接', waiting_classification: '等待分类', waiting_material: '等待角色素材', queued: '已排队', agent_planning: '规划原片动作', plan_ready: '动作方案已准备', preparing_motion: '提取原片动作', rendering_clay: '渲染动作白模', rendering_sequence: '制作角色成片', generating_styles: '准备变装造型', generating_video: '生成角色视频', generating_copy: '准备英文文案', generated: '成片已保存', pending_review: '等待审核', approved: '审核已通过', uploading: '正在送至草稿', draft_sent: '已送至 TikTok 草稿', needs_attention: '需要处理', rejected: '已退回制作' };
   const MATERIALS = { male: '男生', female: '女生', mixed: '男女混合', unknown: '男女分组待确认' }, CASTS = { solo: '单人', group: '多人', unknown: '人数待确认' };
   const ASSET_KINDS = { character: '角色图', portrait: '角色肖像', single_character: '角色单图', turnaround: '角色多视图', cast_lineup: '多人组合', scale_sheet: '角色比例图', profile_card: '角色设定卡', group: '组合素材', scene: '场景素材' };
   const DISPLAY_ONLY_KINDS = new Set(['scene', 'turnaround', 'cast_lineup', 'scale_sheet', 'profile_card', 'group']);
@@ -48,6 +48,19 @@
     const quotaMessage = item.copy_provider === 'openrouter' ? 'OpenRouter 余额或授权额度不足。补充额度后，可重试英文文案与标签。' : 'OpenAI 余额或项目额度不足。补充额度后，可重试英文文案与标签。';
     return { ...item, title: text(item.title, 180) || '未命名的制作任务', character: text(item.character, 80), source_id: /^\d{10,25}$/.test(sourceId) ? sourceId : '', source_url: original(item.source_url, sourceId)?.url || '', material_group: Object.hasOwn(MATERIALS, item.material_group) ? item.material_group : 'unknown', cast_type: Object.hasOwn(CASTS, item.cast_type) ? item.cast_type : 'unknown', revision: revision(item.revision) ? item.revision : '', message: ['insufficient_quota', 'insufficient_credits'].includes(item.error_code) ? quotaMessage : safeMessage(item.message), video: mediaUrl(item.video_path), poster: mediaUrl(item.poster_path, 'image'), clay: mediaUrl(item.clay_path), image: mediaUrl(item.character_image, 'image') || (item.character === 'KAI' ? KAI : ''), caption: text(item.caption, 6000), captions: Array.isArray(item.captions) ? item.captions.filter(value => typeof value === 'string').slice(0, 5).map(value => text(value, 6000)) : [], hashtags: Array.isArray(item.hashtags) ? item.hashtags.slice(0, 50) : [] };
   }
+  function productionItems(data) {
+    const rows = data.items.map(normalizeItem).filter(Boolean), ids = new Set(rows.map(row => row.id));
+    if (Array.isArray(data.source_queue)) for (const source of data.source_queue.slice(0, 2000)) {
+      if (!source || !ident(source.production_item_id) || ids.has(source.production_item_id)) continue;
+      const row = normalizeItem({ id: source.production_item_id, title: source.title || source.source_title,
+        source_id: source.source_id, source_url: source.source_url, character: source.character,
+        material_group: source.participant_count === 1 ? 'male' : 'unknown', cast_type: source.participant_count === 2 ? 'group' : source.participant_count === 1 ? 'solo' : 'unknown',
+        participant_count: source.participant_count, status: ['processing', 'running'].includes(source.status) ? 'queued' : source.status, message: source.message, error_code: source.error_code,
+        created_at: source.created_at, updated_at: source.updated_at, revision: '' });
+      if (row) { rows.push(row); ids.add(row.id); }
+    }
+    return rows.sort((a, b) => (new Date(b.created_at).getTime() || 0) - (new Date(a.created_at).getTime() || 0));
+  }
   function copyConfig() {
     const source = pipeline.connections.copy || {}, provider = pipeline.settings.copy_provider || source.provider;
     return { provider: provider === 'openrouter' ? 'openrouter' : 'openai', model: text(pipeline.settings.copy_model || source.model, 140), label: provider === 'openrouter' ? 'OpenRouter' : 'OpenAI' };
@@ -56,7 +69,7 @@
   function button(label, handler, className = 'button') { const result = el('button', className, label); result.type = 'button'; result.addEventListener('click', handler); return result; }
   function notify(message = '', kind = '', settings = false) { const area = $('#workspace-message'); if (!area) return; area.className = 'workspace-message' + (kind ? ' ' + kind : ''); area.replaceChildren(document.createTextNode(message)); if (settings) area.append(document.createTextNode(' '), link('前往连接页 →', './settings.html')); }
   function badge(item) { return el('span', 'status-badge ' + (['needs_attention', 'rejected'].includes(item.status) ? 'attention' : ['pending_review', 'approved', 'draft_sent'].includes(item.status) ? 'ready' : ''), LABELS[item.status]); }
-  function meta(item) { return [item.character || '角色待匹配', MATERIALS[item.material_group], CASTS[item.cast_type]].join(' · '); }
+  function meta(item) { return [item.character || '角色待匹配', MATERIALS[item.material_group], item.participant_count === 2 ? '双人' : CASTS[item.cast_type]].join(' · '); }
   function empty(title, subtitle, href = '', label = '') { const panel = el('div', 'empty-panel'); panel.append(el('span', 'empty-symbol', '✳'), el('h2', '', title), el('p', '', subtitle)); if (href) panel.append(link(label, href, 'button')); return panel; }
   function consent(label = '允许本次操作使用云端生成额度。') { const wrap = el('label', 'consent'), input = el('input'); input.type = 'checkbox'; wrap.append(input, el('span', '', label)); return { wrap, input }; }
   function authHint() { const note = el('p', 'subtle'); note.append(document.createTextNode('操作前请先 '), link('连接工作台 →', './settings.html')); return note; }
@@ -71,15 +84,23 @@
   }
   async function loadPipeline({ quiet = false, render = true } = {}) {
     try {
-      const data = await publicDocument('./data/pipeline.json');
+      // Checkpoints are committed while a film is running; Pages publishes after completion.
+      // Read the public repository so the queue does not look idle throughout rendering.
+      let data;
+      try { data = await publicDocument(`https://raw.githubusercontent.com/${REPO}/main/site/data/pipeline.json`); }
+      catch { data = null; }
+      if (!data) data = await publicDocument('./data/pipeline.json');
+      if (loaded && data?.updated_at && Date.parse(data.updated_at) < Date.parse(pipeline.updated_at)) {
+        if (render) renderPage(); return pipeline;
+      }
       if (!data) { if (!loaded) pipeline = { items: [], settings: {}, connections: {}, updated_at: '' }; loaded = true; if (!quiet) notify('云端制作记录还未发布。你可以先在连接页设置服务。', '', true); }
-      else { if (data.schema_version !== 1 || !Array.isArray(data.items) || data.items.length > 2000) throw new Error(); pipeline = { ...data, items: data.items.map(normalizeItem).filter(Boolean).sort((a, b) => (new Date(b.created_at).getTime() || 0) - (new Date(a.created_at).getTime() || 0)), settings: data.settings || {}, connections: data.connections || {} }; loaded = true; }
+      else { if (data.schema_version !== 1 || !Array.isArray(data.items) || data.items.length > 2000) throw new Error(); pipeline = { ...data, items: productionItems(data), settings: data.settings || {}, connections: data.connections || {} }; loaded = true; }
       readError = false; if (render) renderPage(); return pipeline;
     } catch { readError = true; if (!quiet) notify('暂时无法读取云端进度，已保留当前页面。请稍后刷新。', 'error'); if (render) renderPage(); throw new Error('暂时无法核对云端最新版本，请刷新后再操作。'); }
   }
   async function github(path, { method = 'GET', body, token = githubToken } = {}) {
-    const prefix = `/repos/${REPO}`, workflow = `${prefix}/actions/workflows/pipeline.yml`;
-    if (!(method === 'GET' && [prefix, workflow].includes(path) || method === 'POST' && path === workflow + '/dispatches') || !token) throw new Error('请先连接当前工作台会话。');
+    const prefix = `/repos/${REPO}`, workflows = ['pipeline.yml', 'agent-motion.yml'].map(name => `${prefix}/actions/workflows/${name}`);
+    if (!(method === 'GET' && [prefix, ...workflows].includes(path) || method === 'POST' && workflows.some(workflow => path === workflow + '/dispatches')) || !token) throw new Error('请先连接当前工作台会话。');
     let response;
     try { response = await fetch(API + path, { method, credentials: 'omit', redirect: 'error', cache: 'no-store', referrerPolicy: 'no-referrer', headers: { Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + token, ...(body ? { 'Content-Type': 'application/json' } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) }); }
     catch { throw Object.assign(new Error(method === 'POST' ? '请求结果不明确，请先查看云端任务；本站不会自动重发。' : '暂时无法连接 GitHub，请稍后再试。'), { uncertain: method === 'POST' }); }
@@ -116,7 +137,7 @@
         const acknowledgedFailure = prior?.outcome === 'sent' && item && current.status === 'needs_attention' && current.updated_at !== prior.observed_version && Array.isArray(pipeline.requests) && pipeline.requests.includes(prior.request_id);
         if (prior && !acknowledgedFailure) throw new Error(prior.outcome === 'uncertain' ? '上次请求结果还不明确，已阻止重复发送。请先查看云端任务。' : '这项请求已送达。请等待云端更新后刷新，未重复发送。');
         inputs.request_id = crypto.randomUUID(); requests[key] = { request_id: inputs.request_id, outcome: 'uncertain', at: Date.now(), observed_version: current?.updated_at || '' }; localStorage.setItem(JOURNAL, JSON.stringify(requests));
-        try { await github(`/repos/${REPO}/actions/workflows/pipeline.yml/dispatches`, { method: 'POST', body: { ref: 'main', inputs } }); }
+        try { await github(`/repos/${REPO}/actions/workflows/${action === 'sync' ? 'agent-motion.yml' : 'pipeline.yml'}/dispatches`, { method: 'POST', body: action === 'sync' ? { ref: 'main' } : { ref: 'main', inputs } }); }
         catch (failure) { if (!failure.uncertain) { delete requests[key]; localStorage.setItem(JOURNAL, JSON.stringify(requests)); } throw failure; }
         requests[key].outcome = 'sent';
         try { localStorage.setItem(JOURNAL, JSON.stringify(requests)); } catch { throw new Error('请求已送达，但操作记录未能更新。请先查看云端任务，勿重复提交。'); }

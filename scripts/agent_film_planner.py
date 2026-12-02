@@ -1,10 +1,13 @@
-"""Execute a Cloudflare film plan using the project’s OpenRouter credential for inference."""
+"""Compile and validate checkout-owned plans; only inference calls OpenRouter."""
 from __future__ import annotations
 
 from collections import defaultdict
 import json
 import os
+from pathlib import Path
 import re
+import shutil
+import subprocess
 from urllib.error import HTTPError
 from urllib.request import Request, build_opener
 from urllib.parse import unquote, urlsplit
@@ -22,12 +25,26 @@ FRAMINGS = ['wide', 'medium', 'close']
 WORKER = 'https://idore-tools.yjr927.workers.dev/agent/plan/'
 OPENROUTER = 'https://openrouter.ai/api/v1/chat/completions'
 MAX_RESULT = 256 * 1024
+ROOT = Path(__file__).resolve().parents[1]
+PLANNER_CONTRACT_VERSION = 2
+HOLD_REASON_CODES = {'identity_reference_unusable', 'motion_evidence_insufficient',
+                     'cast_mismatch', 'approved_styles_missing'}
+
+
+def _safe_hold_reason(value):
+    if (not isinstance(value, str) or not 1 <= len(value.strip()) <= 500
+            or any(not char.isprintable() for char in value)
+            or re.search(r'https?://|www\.|data:|@|github_pat_|gh[pousr]_|sk-[A-Za-z0-9_-]{8,}', value, re.I)):
+        return ''
+    return value.strip()
 
 
 class FilmPlanError(Exception):
-    def __init__(self, code, *, status=None):
+    def __init__(self, code, *, status=None, safe_reason=None, hold_reason_code=None):
         self.status = status
         self.code = code
+        self.safe_reason = _safe_hold_reason(safe_reason) if code == 'no_fit' else ''
+        self.hold_reason_code = hold_reason_code if code == 'no_fit' and hold_reason_code in HOLD_REASON_CODES else ''
         super().__init__(code)
 
 
@@ -108,20 +125,49 @@ def _slate(model, slot, candidates, photos):
                        'character_group': character_identity(photo)[:100],
                        'ip': str(photo.get('ip', ''))[:100], 'material_group': photo['material_group'],
                        'cast_type': photo['cast_type'], 'styles_ready': photo.get('_agent_styles_ready') is True, 'image_url': photo['image_url']})
-    return {'model': model, 'slot': slot, 'trends': list(candidates.values()), 'photos': visual}
+    return {'planner_contract_version': PLANNER_CONTRACT_VERSION,
+            'model': model, 'slot': slot, 'trends': list(candidates.values()), 'photos': visual}
+
+
+def _local_plan(stage, payload):
+    """Execute the pinned checkout compiler with no credential environment/network."""
+    unavailable = 'planner_' + stage + '_unavailable'
+    node = shutil.which('node')
+    if not node:
+        raise FilmPlanError(unavailable)
+    body = json.dumps(payload, separators=(',', ':')).encode('utf-8')
+    if len(body) > MAX_RESULT:
+        raise FilmPlanError('invalid_output')
+    safe_env = {name: os.environ[name] for name in ('PATH', 'LANG', 'LC_ALL', 'TZ', 'TMPDIR') if name in os.environ}
+    try:
+        response = subprocess.run([node, str(ROOT / 'scripts/agent_plan_bridge.mjs'), stage],
+            input=body, capture_output=True, timeout=20, env=safe_env, cwd=ROOT, check=False)
+        if response.returncode != 0 or len(response.stdout) > MAX_RESULT:
+            raise FilmPlanError(unavailable)
+        envelope = json.loads(response.stdout)
+        status, result = envelope['status'], envelope['body']
+        if type(status) is not int or not isinstance(result, dict):
+            raise ValueError()
+        if status != 200:
+            raise FilmPlanError('planner_contract_mismatch' if result.get('error') == 'planner_contract_mismatch'
+                                else 'invalid_output' if status in (400, 413, 422) else unavailable, status=status)
+        return result
+    except FilmPlanError:
+        raise
+    except Exception:
+        # Child errors may contain input data. Never propagate stderr/tracebacks.
+        raise FilmPlanError(unavailable) from None
 
 
 def _post(url, payload, key=None):
     if url not in (WORKER + 'request', WORKER + 'accept', OPENROUTER) or (key is not None) != (url == OPENROUTER):
         raise FilmPlanError('invalid_output')
+    if url != OPENROUTER:
+        return _local_plan('request' if url == WORKER + 'request' else 'accept', payload)
     headers = {'Content-Type': 'application/json', 'Accept': 'application/json'}
     if url == OPENROUTER:
         headers['Authorization'] = 'Bearer ' + key
         transport_error = 'submission_uncertain'
-    else:
-        # Identify the planner to the idore Worker. The default urllib agent receives HTTP 403.
-        headers['User-Agent'] = 'idore-film-planner/1.0'
-        transport_error = 'planner_request_unavailable' if url == WORKER + 'request' else 'planner_accept_unavailable'
     request = Request(url, method='POST', data=json.dumps(payload, separators=(',', ':')).encode(), headers=headers)
     try:
         with build_opener(_NoRedirect).open(request, timeout=120 if key else 25) as response:
@@ -145,8 +191,12 @@ def _post(url, payload, key=None):
 
 
 def _inference(envelope, slate):
-    # Cloudflare composes the storyboard prompt. The credential holder controls the destination,
-    # billing cap, tool access and image URLs. An unexpected envelope never reaches OpenRouter.
+    # Checkout-owned JS composes the prompt. A stale/mismatched compiler never
+    # reaches the paid checkpoint or OpenRouter, regardless of a live Worker.
+    if (not isinstance(envelope, dict) or envelope.get('planner_contract_version') != PLANNER_CONTRACT_VERSION
+            or envelope.get('source_ids') != sorted(row['id'] for row in slate['trends'])
+            or envelope.get('photo_ids') != sorted(row['photo_id'] for row in slate['photos'])):
+        raise FilmPlanError('planner_contract_mismatch')
     if not isinstance(envelope, dict) or envelope.get('model') != slate['model']:
         raise FilmPlanError('invalid_output')
     messages, fmt = envelope.get('messages'), envelope.get('response_format')
@@ -195,7 +245,7 @@ def _validate(raw, candidates, photos, model):
     if not isinstance(raw, dict):
         raise FilmPlanError('invalid_output')
     if raw.get('decision') == 'hold':
-        raise FilmPlanError('no_fit')
+        raise FilmPlanError('no_fit', safe_reason=raw.get('hold_reason'), hold_reason_code=raw.get('hold_reason_code'))
     tid = raw.get('trend_id')
     trend = candidates.get(tid) if isinstance(tid, str) else None
     shots = raw.get('shots')
@@ -223,14 +273,14 @@ def _validate(raw, candidates, photos, model):
             any(not isinstance(h, str) or not re.fullmatch(r'#[A-Za-z0-9_]{1,45}', h) for h in tags) or
             len({h.lower() for h in tags}) != len(tags) or any(h.lower() in ('#fyp','#viral','#trending','#foryou') for h in tags)):
         raise FilmPlanError('invalid_output')
-    return {'provider': 'openrouter', 'model': model, 'execution_host':'cloudflare', 'trend_id': tid, 'source_id': tid, 'source_url': trend['source_url'],
+    return {'provider': 'openrouter', 'model': model, 'execution_host':'github_actions', 'trend_id': tid, 'source_id': tid, 'source_url': trend['source_url'],
             'material_group': trend['material_group'], 'cast_type': trend['cast_type'],
             'photo_ids': list(dict.fromkeys(shot['photo_id'] for shot in ordered)), 'shots': ordered, 'hook': caption,
             'caption': caption, 'hashtags': tags}
 
 
 def plan_film(trends, photos, *, slot, prior_films=(), client=None, api_key=None, model=None, before_inference=None):
-    """Plan and validate on Cloudflare; only the single OpenRouter request carries a credential."""
+    """Plan/validate with this checkout; only the OpenRouter request carries a credential."""
     candidates, shortlist = _table(trends, photos, prior_films)
     return _plan(candidates, shortlist, slot, client, api_key, model, before_inference)
 

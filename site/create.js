@@ -1,21 +1,21 @@
 (() => {
   'use strict';
   let filter = 'all';
-  const WORKING = new Set(['queued', 'preparing_motion', 'rendering_clay', 'generating_styles', 'generating_video', 'generating_copy']);
-  const WAITING = new Set(['waiting_classification', 'waiting_material', 'needs_attention', 'rejected']);
+  const WORKING = new Set(['queued', 'agent_planning', 'plan_ready', 'preparing_motion', 'rendering_clay', 'rendering_sequence', 'generating_styles', 'generating_video', 'generating_copy']);
+  const WAITING = new Set(['waiting_trend', 'waiting_source', 'waiting_openai', 'waiting_classification', 'waiting_material', 'needs_attention', 'rejected']);
   const STAGES = ['原片', '动作提取', '白模渲染', '角色成片', '英文文案'];
   function render(ctx) {
     const root = document.querySelector('#production-root'); if (!root) return;
     root.setAttribute('aria-busy', 'false');
     const { pipeline, el, button, link, badge, meta, empty } = ctx;
     const limit = pipeline.settings.daily_limit;
-    document.querySelector('#production-rule').textContent = Number.isInteger(limit) && limit > 0 ? `每天最多 ${limit} 条 · K-pop 2 / 虚拟偶像 2 · Work 云端采集` : '美国 / 英文 · 制作规则待同步';
+    document.querySelector('#production-rule').textContent = Number.isInteger(limit) && limit > 0 ? `每天采集最多 ${limit} 条 · 采集一条，制作一条` : '采集一条，制作一条 · 美国 / 英文';
     const groups = { all: pipeline.items, working: pipeline.items.filter(item => WORKING.has(item.status)), review: pipeline.items.filter(item => item.status === 'pending_review'), attention: pipeline.items.filter(item => WAITING.has(item.status)) };
     const summary = el('div', 'production-summary');
     for (const [key, label] of [['all', '全部任务'], ['working', '制作中'], ['review', '待审核'], ['attention', '等待处理']]) {
       const control = button('', () => { filter = key; window.IdoreWorkspace.render(); }, 'summary-card' + (filter === key ? ' active' : '')); control.setAttribute('aria-pressed', String(filter === key)); control.append(el('strong', '', groups[key].length), el('span', '', label)); summary.append(control);
     }
-    const operations = el('div', 'production-actions'), syncConsent = ctx.consent('允许同步后在每日限额内继续制作，使用云端服务额度。'), sync = button('同步并继续制作', () => ctx.dispatch('sync', null, { consent: syncConsent.input.checked })); sync.dataset.cloudAction = ''; operations.append(syncConsent.wrap, sync);
+    const operations = el('div', 'production-actions'), syncConsent = ctx.consent('允许为尚未制作的合格原片逐条生成，使用云端服务额度。'), sync = button('同步并继续制作', () => ctx.dispatch('sync', null, { consent: syncConsent.input.checked })); sync.dataset.cloudAction = ''; operations.append(syncConsent.wrap, sync);
     if (!pipeline.items.length) { root.replaceChildren(summary, operations, empty('制作队列还空着。', '同步趋势后，符合条件的原片会进入云端制作流程。', './', '去看趋势素材 →')); return; }
     const items = groups[filter], selected = ctx.currentItem(items);
     if (!selected) { root.replaceChildren(summary, operations, empty('这个分类暂时没有任务。', '切换到全部任务，查看已经保存的制作记录。')); return; }
@@ -26,7 +26,7 @@
       const body = el('div', 'production-item-body'); body.append(el('h3', '', item.title), el('p', 'meta', meta(item)), badge(item)); row.append(body, el('span', 'production-chevron', '›')); list.append(row);
     }
     const detail = el('section', 'production-detail'), heading = el('div', 'detail-heading'), title = el('div'); title.append(el('h2', '', selected.title), el('p', 'meta', meta(selected))); heading.append(title, badge(selected)); detail.append(heading, ctx.mediaPanel(selected));
-    const statusStep = { queued: 0, preparing_motion: 1, rendering_clay: 2, generating_video: 3, generating_copy: 4, pending_review: 5, approved: 5, uploading: 5, draft_sent: 5 };
+    const statusStep = { queued: 0, agent_planning: 0, plan_ready: 1, preparing_motion: 1, rendering_clay: 2, rendering_sequence: 3, generating_video: 3, generating_copy: 4, generated: 5, pending_review: 5, approved: 5, uploading: 5, draft_sent: 5, planning: 0, motion: 1, clay: 2, video: 3, copy: 4, review: 5 };
     let index = statusStep[selected.status];
     if (index === undefined && selected.status === 'needs_attention') index = statusStep[selected.stage] ?? (selected.video ? 4 : selected.clay ? 3 : -1);
     if (index === undefined) index = -1;

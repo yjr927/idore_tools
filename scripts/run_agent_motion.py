@@ -184,7 +184,7 @@ def attach_plan(row, plan, motion, photos):
         group, cast, _, _ = _effective_reference(source)
     shots = plan['shots']
     if (source['url'] != plan['source_url'] or plan['provider'] != 'openrouter' or not plan['model'].startswith('openai/')
-            or plan.get('execution_host') != 'cloudflare'
+            or plan.get('execution_host') not in ('cloudflare', 'github_actions')
             or plan['photo_ids'] != [character['id']] or group != character['material_group']
             or (source['transformation'] != 'none' and not character['_agent_styles_ready'])
             or plan['material_group'] != group or cast != 'solo' or len(shots) != 3
@@ -211,7 +211,24 @@ def attach_plan(row, plan, motion, photos):
     return source, character
 
 
-def produce(document, catalog, discovery, site, run_id, slot, save, planner=None, motion_renderer=None):
+def _bound_source_ids(row):
+    """Recognize legacy reservations without assigning an unbound paid record."""
+    plan = row.get('agent_plan') if isinstance(row.get('agent_plan'), dict) else {}
+    binding = row.get('motion_binding') if isinstance(row.get('motion_binding'), list) else []
+    return {value for value in (row.get('source_id'), row.get('trend_id'), plan.get('source_id'),
+                               binding[0] if binding else None) if isinstance(value, str) and value}
+
+
+def _source_snapshot(source):
+    fields = ('id', 'url', 'title', 'source_kind', 'original_watched', 'participant_count', 'checks',
+              'kind', 'motion_summary', 'recreation_notes', 'related_videos', 'material_group',
+              'material_classification', 'transformation', 'first_seen_at', 'last_seen_at',
+              'observations', 'metrics', 'metric_display')
+    return {key: copy.deepcopy(source[key]) for key in fields if key in source}
+
+
+def produce(document, catalog, discovery, site, run_id, slot, save, planner=None, motion_renderer=None,
+            *, target_source_id=None, request_id=None):
     from scripts.agent_film_planner import FilmPlanError, plan_film
     from scripts.run_pipeline import render_agent_motion
     rows = document.setdefault('items', [])
@@ -219,23 +236,63 @@ def produce(document, catalog, discovery, site, run_id, slot, save, planner=None
     gallery = read(manifest, {'items': []})
     archived_slots = {f.get('sequence_slot') for f in gallery['items'] if f.get('generation_method') in DAILY_METHODS
                       and (f.get('sequence_slot') not in NAMED or matches_named_film(f))}
-    named = NAMED.get(slot)
-    row = None if named else next((r for r in rows if r.get('generation_method') == METHOD
-                and r.get('status') in ACTIVE_STAGES and r.get('sequence_slot') not in archived_slots), None)
+    targeted = target_source_id is not None
+    if targeted:
+        if not isinstance(target_source_id, str) or not re.fullmatch(r'tiktok-[0-9]{10,25}', target_source_id):
+            raise ValueError('Invalid source-specific production identity')
+        source_slot = 'source-' + target_source_id.removeprefix('tiktok-')
+        source_request = 'agent-' + source_slot
+        if request_id is not None and (not isinstance(request_id, str)
+                or not re.fullmatch(r'[A-Za-z0-9_.:-]{1,128}', request_id)):
+            raise ValueError('Invalid source-specific request identity')
+        if any(target_source_id in _bound_source_ids(f) and f.get('kind') == 'character'
+               and f.get('video_path') for f in gallery['items']):
+            return False
+        matches = [r for r in rows if target_source_id in _bound_source_ids(r)
+                   and (r.get('generation_method') or r.get('remote_id') or r.get('plan_reserved_at'))]
+        if len(matches) > 1 or any(_bound_source_ids(r) != {target_source_id} for r in matches):
+            raise ValueError('Conflicting existing production bindings for this source')
+        row = matches[0] if matches else None
+        if row:
+            if row.get('generation_method') not in (METHOD, NAMED_METHOD):
+                return False  # Its owning producer must recover the existing request.
+            if (sum(r.get('id') == row.get('id') for r in rows) != 1
+                    or request_id not in (None, row.get('id'), source_request)):
+                raise ValueError('Conflicting source-specific request identity')
+            slot = row['sequence_slot']
+            if row.get('video_path'):
+                return False
+        else:
+            slot = slot or source_slot
+            request_id = request_id or source_request
+            if slot != source_slot or request_id != source_request or any(r.get('id') == request_id for r in rows):
+                raise ValueError('Source-specific request must have its own stable identity')
+        named = NAMED.get(slot)
+    else:
+        if request_id is not None:
+            raise ValueError('A source-specific request requires its source identity')
+        named = NAMED.get(slot)
+        row = None if named else next((r for r in rows if r.get('generation_method') == METHOD
+                    and r.get('status') in ACTIVE_STAGES and r.get('sequence_slot') not in archived_slots), None)
     if not row and not slot:
         return False
-    if row is None:
+    if row is None and not targeted:
         row = next((r for r in rows if r.get('id') == 'agent-' + slot), None)
     slot = row['sequence_slot'] if row else slot
-    if slot in archived_slots:
+    if not targeted and slot in archived_slots:
         return False
     if row is None:
-        row = {'id': 'agent-' + slot, 'generation_method': NAMED_METHOD if named else METHOD,
+        row = {'id': request_id if targeted else 'agent-' + slot, 'generation_method': NAMED_METHOD if named else METHOD,
                'created_at': now(), 'sequence_slot': slot, 'title': named['title'] if named else 'TikTok 热门复刻'}
+        if targeted:
+            row.update(source_id=target_source_id, trend_id=target_source_id,
+                       subtitles=False, text_overlay=False, approval={'status': 'pending'},
+                       status='waiting_trend', stage='matching', error_code='',
+                       message='已为这条原片建立独立制作任务。')
         if named:
             row.update(trend_id=named['source_id'], source_url=named['url'], selection_basis=SELECTION, trend_verified=False)
         rows.insert(0, row)
-    if row.get('status') == 'needs_attention':
+    if row.get('status') == 'needs_attention' and not (targeted and row.get('remote_id')):
         return False
     recovering = bool(row.get('remote_id'))
     if recovering:
@@ -257,6 +314,44 @@ def produce(document, catalog, discovery, site, run_id, slot, save, planner=None
                      'cast_type': row.get('cast_type')}
         source = None
     else:
+        if targeted:
+            from scripts.trend_quality import canonical_video, PublicPageError
+            selected = [s for s in discovery.get('videos', []) if s.get('id') == target_source_id]
+            if len(selected) > 1:
+                raise ValueError('The source has multiple current observation records')
+            source = (row.get('source_snapshot') if row.get('agent_plan') and row.get('source_snapshot')
+                      else selected[0] if selected else None)
+            if not isinstance(source, dict):
+                update(document, row, save, 'waiting_trend', 'matching', '等待这条原片的可核验观察，任务不会改用其他原片。')
+                return False
+            source = copy.deepcopy(source)
+            try:
+                url, _, video_id = canonical_video(source.get('url'))
+                if 'tiktok-' + video_id != target_source_id or source.get('id') != target_source_id:
+                    raise ValueError('Source URL does not match the reserved identity')
+                prior_url = row.get('source_url')
+                if prior_url and canonical_video(prior_url)[0] != url:
+                    raise ValueError('Source URL changed after reservation')
+            except (PublicPageError, ValueError):
+                update(document, row, save, 'needs_attention', 'matching', '这条任务的原片编号或链接不一致，已停止替换。', 'source_mismatch')
+                return False
+            source['url'] = url
+            if row.get('agent_plan') and row['agent_plan'].get('source_url') != url:
+                update(document, row, save, 'needs_attention', 'planning', '已保存分镜与这条原片的链接不一致。', 'stale_plan')
+                return False
+            binding_changed = row.get('source_id') != target_source_id or row.get('source_url') != url
+            row.update(source_id=target_source_id, source_url=url, trend_id=target_source_id)
+            row.setdefault('source_title', str(source.get('title', ''))[:200])
+            if row.get('title') == 'TikTok 热门复刻' and row['source_title']:
+                row['title'] = 'Matthew · ' + row['source_title'][:120]
+            if (not row.get('plan_reserved_at') and not row.get('agent_plan')) or not row.get('source_snapshot'):
+                snapshot = _source_snapshot(source)
+                binding_changed = binding_changed or row.get('source_snapshot') != snapshot
+                row['source_snapshot'] = snapshot
+            if binding_changed:
+                touch(row)
+                save(document)  # Bind before any paid planning call, including no_fit.
+            discovery = {'videos': [source]}
         consumed = {f.get('source_id') or f.get('trend_id') for f in gallery['items'] if not f.get('hidden')}
         consumed.update(r.get('source_id') or r.get('trend_id') for r in rows if r is not row
                         and (r.get('plan_reserved_at') or r.get('submission_reserved')
@@ -306,15 +401,22 @@ def produce(document, catalog, discovery, site, run_id, slot, save, planner=None
                 errors = {'insufficient_quota': '项目的 OpenRouter 余额或额度不足。', 'auth': 'OpenRouter 未接受当前项目凭证。',
                           'rate_limited': '规划模型当前限流。', 'missing_model': '项目尚未配置可用的 OpenAI 系列模型。',
                           'no_fit': 'OpenAI 未找到符合要求的原片与角色组合。', 'invalid_output': 'OpenAI 的分镜未通过素材与文案校验。',
-                          'planner_unavailable': 'Cloudflare 上的策划服务暂时无法访问。',
+                          'planner_unavailable': '云端策划服务暂时无法访问。',
+                          'planner_contract_mismatch': '云端分镜程序版本不一致，尚未提交模型。',
                           'submission_uncertain': '未收到可确认的 OpenAI 规划结果。'}
                 if code == 'planner_request_unavailable' and not row.get('plan_reserved_at'):
-                    # Only the stateless Worker was contacted. A later scheduled run can retry.
-                    status, message = 'waiting_openai', 'Cloudflare 未能准备分镜请求，尚未调用模型，等待重试。'
+                    # Prompt compilation is free; a later queue run can retry.
+                    status, message = 'waiting_openai', '云端未能准备分镜请求，尚未调用模型，等待重试。'
                 elif code == 'planner_accept_unavailable':
-                    status, message = 'needs_attention', '模型已返回分镜，Cloudflare 校验未完成，已阻止重复提交。'
+                    status, message = 'needs_attention', '模型已返回分镜，云端校验未完成，已阻止重复提交。'
                 else:
                     status, message = 'needs_attention', errors.get(code, 'OpenAI 规划未完成。')
+                if targeted and code == 'no_fit':
+                    safe_reason = getattr(exc, 'safe_reason', None)
+                    supplied = isinstance(safe_reason, str) and bool(safe_reason.strip()) and len(safe_reason) <= 500
+                    reason = safe_reason.strip() if supplied else '模型未返回具体拒绝原因。'
+                    row.update(planner_hold_reason=reason, planner_hold_reason_provided=supplied)
+                    message = '这条原片的分镜暂未通过：' + reason + ' 本条任务已保留，其他原片可继续处理。'
                 http_status = getattr(exc, 'status', None)
                 if isinstance(http_status, int):
                     message += f' (HTTP {http_status})'
@@ -324,6 +426,10 @@ def produce(document, catalog, discovery, site, run_id, slot, save, planner=None
             update(document, row, save, 'plan_ready', 'planning', 'OpenAI 分镜、素材及文案已保存。')
         else:
             try:
+                if targeted and row.get('source_photo_sha256'):
+                    selected_photo = next(p for p in photos if p['id'] == row['agent_plan']['photo_ids'][0])
+                    if row['source_photo_sha256'] != [selected_photo['sha256']]:
+                        raise ValueError('The saved plan character photo changed')
                 source, character = attach_plan(row, row['agent_plan'], motion, photos)
             except (KeyError, ValueError, IndexError, StopIteration):
                 update(document, row, save, 'needs_attention', 'planning', '已保存分镜的原片或照片未通过最新核验。', 'plan_outdated')
@@ -357,6 +463,8 @@ def produce(document, catalog, discovery, site, run_id, slot, save, planner=None
                   'planner_provider', 'execution_host', 'trend_id', 'trend_verified', 'source_title', 'source_url', 'source_observed_at', 'source_metrics',
                   'source_metric_display', 'source_peers', 'peer_count', 'hook', 'caption', 'hashtags', 'shots')
         film.update({k: row[k] for k in fields}, generated_at=stamp, timestamp_basis='generation_completed', bytes=len(content))
+        if targeted:
+            film.update(source_id=target_source_id, generation_request_id=row['id'], subtitles=False, text_overlay=False)
         if named:
             film.update({k: row[k] for k in ('storyboard_author','copy_provider','validation_host','recovery_method') if k in row})
             film.update({k: row[k] for k in ('selection_basis','source_material_group','source_transformation',
@@ -365,7 +473,9 @@ def produce(document, catalog, discovery, site, run_id, slot, save, planner=None
         temporary.write_text(json.dumps(gallery, ensure_ascii=False, indent=2) + '\n')
         temporary.replace(manifest)
         row.update(video_path=film['video_path'], poster_path=film['poster_path'], sha256=digest, generated_at=stamp)
-        update(document, row, save, 'generated', 'gallery', '成片和 TikTok 文案已保存。')
+        if targeted:
+            row.update(subtitles=False, text_overlay=False, approval={'status': 'pending'})
+        update(document, row, save, 'pending_review' if targeted else 'generated', 'gallery', '成片和 TikTok 文案已保存。')
     except Exception as exc:
         code = getattr(exc, 'code', None) or 'motion_render_failed'
         message = getattr(exc, 'message', '') or '动作生成或后期剪辑未完成。'
@@ -444,27 +554,17 @@ def main():
     document = read(STATE, {'schema_version': 1, 'items': [], 'connections': {}, 'requests': []})
     catalog = read(SITE / 'data' / 'characters.json')['items']
     discovery = read(SITE / 'data' / 'discovery.json')
+    from scripts.source_generation_queue import has_source_work, run_source_queue
     if sys.argv[1:] == ['--preflight']:
-        from scripts.trend_quality import eligible_trend
-        gallery = read(SITE / 'data' / 'creations.json', {'items': []})
-        slot = next_slot(datetime.now(NEW_YORK), gallery['items'], document.get('items', []))
-        from scripts.run_duo_motion import has_duo_inputs
-        consumed = {f.get('trend_id') or f.get('source_id') for f in gallery['items'] if not f.get('hidden')}
-        _, solo_ready = capture_inputs(discovery, approved_photos(catalog, SITE), consumed)
-        duo_ready = has_duo_inputs(document, catalog, discovery, SITE, gallery['items'], datetime.now(NEW_YORK))
-        active_motion = any(r.get('generation_method') in (METHOD, NAMED_METHOD) and
-                            r.get('status') in ACTIVE_STAGES for r in document.get('items', []))
-        needs_motion = bool(duo_ready or active_motion or slot and (slot in NAMED or solo_ready))
+        needs_motion = has_source_work(document, catalog, discovery, SITE)
         if os.environ.get('GITHUB_OUTPUT'):
             with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
                 print('motion=' + str(needs_motion).lower(), file=output)
-                from scripts.run_pipeline import named_observation_only
-                observed_only = slot in NAMED and named_observation_only(SITE)
-                print('observed_only=' + str(observed_only).lower(), file=output)
+                print('observed_only=false', file=output)
         return
     before = STATE.read_bytes() if STATE.exists() else b''
     try:
-        count = produce_day(document, catalog, discovery, SITE, run_id, checkpoint, lambda: datetime.now(NEW_YORK))
+        count = run_source_queue(document, catalog, discovery, SITE, run_id, checkpoint)
     finally:
         if os.environ.get('GITHUB_OUTPUT'):
             with open(os.environ['GITHUB_OUTPUT'], 'a') as output:

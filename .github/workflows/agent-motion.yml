@@ -4,12 +4,15 @@ on:
     branches: [main]
     paths:
       - 'scripts/run_agent_motion.py'
+      - 'scripts/source_generation_queue.py'
       - 'scripts/run_duo_motion.py'
       - 'scripts/duo_motion_windows.py'
       - 'scripts/duo_generation.py'
       - 'scripts/extract_duo_motion_pose.py'
       - 'scripts/render_duo_motion_clay.py'
       - 'scripts/agent_film_planner.py'
+      - 'scripts/agent_plan_bridge.mjs'
+      - 'worker/agent.mjs'
       - 'scripts/recover_named_storyboards.py'
       - 'scripts/data/named-storyboards-20261123.json'
       - 'scripts/trend_quality.py'
@@ -24,7 +27,7 @@ on:
       - 'work-results/classifications.json'
       - '.github/workflows/agent-motion.yml'
   schedule:
-    # Catch up the 09:00 / 14:00 / 18:00 New York slots when new inputs arrive.
+    # New collection pushes start production immediately; this is recovery only.
     - cron: '37 * * * *'
   workflow_dispatch:
 
@@ -79,16 +82,15 @@ jobs:
             sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
           fi
       - name: Validate the planner, status transitions and editor
-        env:
-          IDORE_CHECK_LIVE_WORKER: ${{ github.event_name == 'push' }}
         run: |
           python -m unittest discover -s tests -p 'test_agent_film_planner.py' -v
           python -m unittest discover -s tests -p 'test_agent_motion.py' -v
+          python -m unittest discover -s tests -p 'test_source_generation_queue.py' -v
           python -m unittest discover -s tests -p 'test_named_motion_render.py' -v
           python -m unittest discover -s tests -p 'test_duo*.py' -v
           python -m unittest discover -s tests -p 'test_generation_policy.py' -v
-          node --test tests/agent_worker.test.mjs tests/gallery.test.mjs tests/catalog.test.mjs
-      - name: Produce outstanding films for the New York day
+          node --test tests/agent_worker.test.mjs tests/gallery.test.mjs tests/catalog.test.mjs tests/production.test.mjs
+      - name: Produce one film for each collected source
         id: archive
         env:
           PIPELINE_PERSIST: 'true'

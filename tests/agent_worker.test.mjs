@@ -5,7 +5,7 @@ import worker from '../worker/index.mjs';
 const id = '7704859708200389902';
 const image = 'https://raw.githubusercontent.com/yjr927/idore_tools/' + 'a'.repeat(40) + '/site/characters/Elias/Elias%E6%95%B4%E4%BD%93.png';
 function sample() {
-  return {slot:'2026-11-22-evening', model:'openai/gpt-5.4-mini',
+  return {planner_contract_version:2,slot:'2026-11-22-evening', model:'openai/gpt-5.4-mini',
     trends:[{id:'tiktok-' + id, source_url:'https://www.tiktok.com/@example/video/' + id, title:'Glance back',
       mechanic:'Turns to the camera', notes:'A single cut', material_group:'male',cast_type:'solo',
       metrics:{likes:1000,views:20000}, other_creators:2, observed_at:'2026-11-22T17:02:00Z'}],
@@ -26,7 +26,10 @@ test('compiles a fixed multimodal prompt with pinned images and no model host cr
   const res = await call('request',s);
   assert.equal(res.status,200);
   const payload = await res.json();
-  assert.deepEqual(Object.keys(payload).sort(),['messages','model','response_format']);
+  assert.deepEqual(Object.keys(payload).sort(),['messages','model','photo_ids','planner_contract_version','response_format','source_ids']);
+  assert.equal(payload.planner_contract_version,2);
+  assert.deepEqual(payload.source_ids,['tiktok-'+id]);
+  assert.deepEqual(payload.photo_ids,['elias']);
   assert.equal(payload.response_format.json_schema.strict,true);
   assert.equal(payload.messages[0].role,'system');
   assert.match(payload.messages[0].content,/No subtitles, on-screen text/);
@@ -98,7 +101,7 @@ test('accepts only matched photo, valid copy and source, handles hold without si
   const reply = await accept(plan);
   assert.deepEqual(await reply.json(),{...plan,shots:plan.shots.map(s=>({...s,overlay:''}))});
   assert.equal((await accept({...plan,shots:plan.shots.map(s=>({...s,overlay:''}))})).status,200);
-  assert.deepEqual(await (await accept({decision:'hold'})).json(),{decision:'hold'});
+  assert.deepEqual(await (await accept({decision:'hold'})).json(),{decision:'hold',hold_reason_code:'',hold_reason:''});
   for (const mutate of [
     x => {x.trend_id='other';},
     x => {x.shots[0].photo_id='unknown';},
@@ -116,4 +119,28 @@ test('accepts only matched photo, valid copy and source, handles hold without si
   assert.equal((await accept(plan)).status,422);
   s.photos[0].styles_ready = true;
   assert.equal((await accept(plan)).status,200);
+});
+test('qualified motion instructions use the exact supplied source and exclude collector operation notes',async()=>{
+  const s=sample();s.trends[0].transformation='none';s.photos[0].styles_ready=false;
+  s.trends[0].notes='本Work只采集交接，不启动额外付费生成或TikTok投递。';
+  const payload=await(await call('request',s)).json();
+  const context=JSON.parse(payload.messages[1].content[0].text);
+  assert.equal(context.qualified_trends[0].id,'tiktok-'+id);
+  assert.equal(context.qualified_trends[0].notes,undefined);
+  assert.doesNotMatch(JSON.stringify(payload),/不启动额外付费生成/);
+  assert.match(payload.messages[0].content,/styles_ready=false is valid/);
+  assert.match(payload.messages[0].content,/static identity photo is expected/);
+  assert.match(payload.messages[0].content,/not deciding whether this work should be produced/);
+  assert.ok(payload.response_format.json_schema.schema.required.includes('hold_reason'));
+  const stale={...s};delete stale.planner_contract_version;
+  assert.deepEqual(await(await call('request',stale)).json(),{error:'planner_contract_mismatch'});
+});
+test('specific incompatibility reasons survive safely without returning URLs or credentials',async()=>{
+  const s=sample();
+  for(const [reason,expected]of [['The identity photo is fully obscured.','The identity photo is fully obscured.'],
+      ['https://private.invalid/ref?token=secret',''],['sk-or-abcdefghijklmnop',''],['x'.repeat(501),'']]){
+    const response=await call('accept',{slate:s,response:JSON.stringify({decision:'hold',
+      hold_reason_code:'identity_reference_unusable',hold_reason:reason})});
+    assert.deepEqual(await response.json(),{decision:'hold',hold_reason_code:'identity_reference_unusable',hold_reason:expected});
+  }
 });

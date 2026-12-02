@@ -485,7 +485,7 @@ function namedStatus(ref, films, tasks, accountFeed) {
 
 function renderNamedSchedule(today) {
   const schedule = namedSchedule;
-  $('#daily-target').textContent = schedule ? '目标 ' + (schedule.date === today ? schedule.references.length : 3) + ' 条' : '目标待同步';
+  $('#daily-target').textContent = schedule?.date === today ? '目标 ' + schedule.references.length + ' 条' : '采集一条，制作一条';
   const section = $('#named-plan');
   section.hidden = !schedule || schedule.date < today;
   if (section.hidden) return;

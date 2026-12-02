@@ -3,12 +3,15 @@ from datetime import datetime
 import hashlib
 from importlib.util import find_spec
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import Mock, patch
+from types import SimpleNamespace
 
 from scripts import run_agent_motion as editor
 from scripts.agent_film_planner import FilmPlanError
@@ -322,6 +325,259 @@ class AgentMotionTests(unittest.TestCase):
         self.assertFalse(self.run_slot())
         self.assertEqual(self.doc['items'][0]['error_code'],'submission_uncertain')
         self.planner.assert_not_called()
+
+    def run_source(self, source=None, discovery=None, save=None, **kwargs):
+        source = source or self.source
+        digits = source['id'].removeprefix('tiktok-')
+        return editor.produce(self.doc, [self.photo], discovery or {'videos': [source]}, self.site, '7',
+            kwargs.pop('slot', 'source-' + digits), save or (lambda document: None),
+            planner=self.planner, motion_renderer=self.renderer, target_source_id=source['id'],
+            request_id=kwargs.pop('request_id', 'agent-source-' + digits), **kwargs)
+
+    def other_source(self):
+        return dict(self.source, id='tiktok-7700000000000000099',
+                    url='https://www.tiktok.com/@another/video/7700000000000000099')
+
+    def test_target_source_is_saved_before_planning_and_unrelated_active_row_cannot_preempt_it(self):
+        other = self.other_source()
+        unrelated = {'id': 'agent-old-active', 'generation_method': editor.METHOD,
+            'sequence_slot': '2026-12-01-morning', 'source_id': other['id'], 'source_url': other['url'],
+            'status': 'generating_video', 'remote_id': 'other-paid-job'}
+        self.doc['items'] = [unrelated]
+        original = copy.deepcopy(unrelated)
+        snapshots = []
+        source = dict(self.source, url=self.source['url'] + '?share=ignored')
+        def planning(trends, photos, *, before_inference, **kwargs):
+            self.assertEqual([s['id'] for s in trends], [self.source['id']])
+            self.assertEqual(trends[0]['url'], self.source['url'])
+            self.assertEqual(len(snapshots), 1)
+            bound = snapshots[0]['items'][0]
+            self.assertEqual(bound['source_id'], self.source['id'])
+            self.assertEqual(bound['source_url'], self.source['url'])
+            self.assertEqual(bound['source_snapshot']['id'], self.source['id'])
+            self.assertNotIn('plan_reserved_at', bound)
+            before_inference()
+            return self.plan
+        self.planner.side_effect = planning
+        self.assertFalse(self.run_source(source, {'videos': [other, source]},
+            save=lambda doc: snapshots.append(copy.deepcopy(doc))))
+        self.assertEqual(unrelated, original)
+        self.assertEqual(self.doc['items'][0]['id'], 'agent-source-7700000000000000000')
+        self.assertEqual(self.doc['items'][0]['source_snapshot']['url'], self.source['url'])
+        self.assertEqual(self.renderer.call_args.args[2]['id'], self.source['id'])
+
+    def test_each_no_fit_is_bound_once_and_does_not_reuse_unbound_legacy_paid_record(self):
+        legacy = {'id': 'agent-2026-12-02-morning', 'generation_method': editor.METHOD,
+            'sequence_slot': '2026-12-02-morning', 'status': 'needs_attention',
+            'error_code': 'no_fit', 'plan_reserved_at': 'already-paid-legacy'}
+        self.doc['items'] = [legacy]
+        previous = copy.deepcopy(legacy)
+        def rejected(*args, before_inference, **kwargs):
+            before_inference()
+            raise FilmPlanError('no_fit')
+        self.planner.side_effect = rejected
+        self.assertFalse(self.run_source())
+        self.assertFalse(self.run_source())
+        other = self.other_source()
+        self.assertFalse(self.run_source(other, {'videos': [self.source, other]}))
+        self.assertEqual(legacy, previous)
+        self.assertEqual(self.planner.call_count, 2)
+        self.assertEqual(len(self.doc['items']), 3)
+        for row in self.doc['items'][:2]:
+            self.assertEqual(row['error_code'], 'no_fit')
+            self.assertTrue(row['plan_reserved_at'])
+            self.assertEqual(row['source_snapshot']['id'], row['source_id'])
+            self.assertEqual(row['planner_hold_reason'], '模型未返回具体拒绝原因。')
+            self.assertFalse(row['planner_hold_reason_provided'])
+        self.renderer.assert_not_called()
+
+    def test_target_records_safe_specific_model_hold_reason_without_retrying(self):
+        reason = 'The visible gesture cannot be matched confidently to the supplied reference.'
+        def rejected(*args, before_inference, **kwargs):
+            before_inference()
+            error = FilmPlanError('no_fit')
+            error.safe_reason = reason
+            raise error
+        self.planner.side_effect = rejected
+        self.assertFalse(self.run_source())
+        row = self.doc['items'][0]
+        self.assertEqual(row['planner_hold_reason'], reason)
+        self.assertTrue(row['planner_hold_reason_provided'])
+        self.assertIn(reason, row['message'])
+        self.assertEqual(row['source_id'], self.source['id'])
+        self.assertFalse(self.run_source())
+        self.planner.assert_called_once()
+
+    def test_target_accepts_local_github_plan_and_preserves_legacy_cloudflare_plan_host(self):
+        for host in ('github_actions', 'cloudflare'):
+            with self.subTest(host=host):
+                self.doc = {'items': []}
+                self.plan['execution_host'] = host
+                self.planner.reset_mock()
+                self.renderer.reset_mock()
+                self.assertFalse(self.run_source())
+                self.assertEqual(self.doc['items'][0]['execution_host'], host)
+                self.assertEqual(self.doc['items'][0]['agent_plan']['execution_host'], host)
+                self.renderer.assert_called_once()
+                self.assertFalse(self.run_source())
+                self.planner.assert_called_once()
+
+    def test_target_recovers_attention_remote_using_original_legacy_identity_without_discovery_or_current_photo(self):
+        self.assertFalse(self.run_slot())
+        row = self.doc['items'][0]
+        original_slot, original_id = row['sequence_slot'], row['id']
+        row.update(remote_id='existing-paid-video', status='needs_attention', character='Kai',
+            source_id=self.source['id'], character_image=self.photo['image_url'],
+            motion_binding=[self.source['id'], self.source['url'], self.photo['id'], self.photo['sha256']])
+        binding, plan = copy.deepcopy(row['motion_binding']), copy.deepcopy(row['agent_plan'])
+        self.photo.update(enabled=False, character_group='Kai')
+        self.planner.reset_mock()
+        self.renderer.reset_mock()
+        self.assertFalse(self.run_source(discovery={'videos': []}))
+        self.planner.assert_not_called()
+        self.renderer.assert_called_once()
+        self.assertIsNone(self.renderer.call_args.args[2])
+        self.assertEqual(self.renderer.call_args.args[3]['name'], 'Kai')
+        self.assertEqual((row['id'], row['sequence_slot'], row['remote_id']),
+                         (original_id, original_slot, 'existing-paid-video'))
+        self.assertEqual((row['motion_binding'], row['agent_plan']), (binding, plan))
+        self.assertEqual(len(self.doc['items']), 1)
+
+    def test_target_saved_plan_uses_bound_snapshot_after_discovery_turns_over_without_replanning(self):
+        self.assertFalse(self.run_source())
+        row = self.doc['items'][0]
+        snapshot, reserved = copy.deepcopy(row['source_snapshot']), row['plan_reserved_at']
+        self.planner.reset_mock()
+        self.renderer.reset_mock()
+        self.assertFalse(self.run_source(discovery={'videos': [self.other_source()]}))
+        self.planner.assert_not_called()
+        self.renderer.assert_called_once()
+        self.assertEqual(self.renderer.call_args.args[2], snapshot)
+        self.assertEqual(row['plan_reserved_at'], reserved)
+        self.assertEqual(row['source_snapshot'], snapshot)
+
+    def test_target_saved_plan_cannot_substitute_a_changed_character_photo(self):
+        self.assertFalse(self.run_source())
+        original_sha = self.doc['items'][0]['source_photo_sha256'][:]
+        raw = b'replaced photograph bytes'
+        (self.site / 'characters/a.png').write_bytes(raw)
+        self.photo['sha256'] = hashlib.sha256(raw).hexdigest()
+        self.planner.reset_mock()
+        self.renderer.reset_mock()
+        self.assertFalse(self.run_source())
+        self.assertEqual(self.doc['items'][0]['error_code'], 'plan_outdated')
+        self.assertEqual(self.doc['items'][0]['source_photo_sha256'], original_sha)
+        self.planner.assert_not_called()
+        self.renderer.assert_not_called()
+
+    def test_target_binding_conflict_and_source_checkpoint_failure_stop_before_paid_calls(self):
+        row = {'id': 'agent-old', 'sequence_slot': 'old', 'generation_method': editor.METHOD,
+            'source_id': self.source['id'], 'trend_id': self.other_source()['id'], 'status': 'plan_ready'}
+        self.doc['items'] = [row]
+        before = copy.deepcopy(self.doc)
+        with self.assertRaisesRegex(ValueError, 'Conflicting existing production bindings'):
+            self.run_source()
+        self.assertEqual(self.doc, before)
+        self.doc['items'] = []
+        with self.assertRaisesRegex(RuntimeError, 'checkpoint failed'):
+            self.run_source(save=Mock(side_effect=RuntimeError('checkpoint failed')))
+        self.planner.assert_not_called()
+        self.renderer.assert_not_called()
+
+    def test_target_unknown_paid_reservation_cannot_retry_and_ineligible_source_cannot_use_another(self):
+        row = {'id': 'agent-source-7700000000000000000', 'sequence_slot': 'source-7700000000000000000',
+            'generation_method': editor.METHOD, 'source_id': self.source['id'], 'source_url': self.source['url'],
+            'status': 'agent_planning', 'plan_reserved_at': 'already-paid'}
+        self.doc['items'] = [row]
+        self.assertFalse(self.run_source())
+        self.assertEqual(row['error_code'], 'submission_uncertain')
+        self.assertEqual(row['plan_reserved_at'], 'already-paid')
+        self.doc['items'] = []
+        ineligible = dict(self.source, material_group='female')
+        self.assertFalse(self.run_source(ineligible, {'videos': [self.other_source(), ineligible]}))
+        self.assertEqual(self.doc['items'][0]['status'], 'waiting_trend')
+        self.assertEqual(self.doc['items'][0]['source_id'], ineligible['id'])
+        self.planner.assert_not_called()
+        self.renderer.assert_not_called()
+
+    def test_target_finishes_without_subtitles_pending_review_and_never_generates_twice(self):
+        self.renderer.return_value = self.site / 'unused-motion.mp4'
+        def cut(raw, shots, target):
+            target.write_bytes(b'finished independent source film')
+        def archive(site, videos, run, repository):
+            digest = hashlib.sha256(videos[0][0]).hexdigest()
+            film = {'kind': 'character', 'sha256': digest, 'video_path': 'generated/video-' + digest[:24] + '.mp4',
+                    'poster_path': 'generated/video-' + digest[:24] + '.jpg'}
+            (site / 'data/creations.json').write_text(json.dumps({'items': [film]}))
+        with patch.object(editor, 'finish_cut', side_effect=cut), patch.object(editor, 'merge', side_effect=archive):
+            self.assertTrue(self.run_source())
+            self.assertFalse(self.run_source())
+        row = self.doc['items'][0]
+        film = json.loads((self.site / 'data/creations.json').read_text())['items'][0]
+        self.assertEqual(row['status'], 'pending_review')
+        self.assertEqual(row['approval'], {'status': 'pending'})
+        self.assertEqual(film['source_id'], self.source['id'])
+        self.assertEqual(film['generation_request_id'], row['id'])
+        self.assertEqual(film['character'], 'Matthew')
+        for item in (row, film):
+            self.assertFalse(item['subtitles'])
+            self.assertFalse(item['text_overlay'])
+        self.planner.assert_called_once()
+        self.renderer.assert_called_once()
+
+    def test_main_uses_source_queue_and_preflight_is_read_only_without_daily_slot_limit(self):
+        state = self.site / 'data/pipeline.json'
+        state.write_text(json.dumps(self.doc))
+        (self.site / 'data/characters.json').write_text(json.dumps({'items': [self.photo]}))
+        (self.site / 'data/discovery.json').write_text(json.dumps({'videos': [self.source]}))
+        output = self.site / 'preflight-output'
+        ready, run = Mock(return_value=True), Mock(return_value=4)
+        queue = SimpleNamespace(has_source_work=ready, run_source_queue=run)
+        environment = {'GITHUB_ACTIONS': 'true', 'GITHUB_REPOSITORY': editor.REPOSITORY,
+                       'GITHUB_REF': 'refs/heads/main', 'GITHUB_RUN_ID': '777', 'GITHUB_OUTPUT': str(output)}
+        before = state.read_bytes()
+        with patch.dict(os.environ, environment, clear=True), patch.dict('sys.modules', {'scripts.source_generation_queue': queue}), \
+                patch.object(editor, 'SITE', self.site), patch.object(editor, 'STATE', state), \
+                patch.object(editor, 'checkpoint') as persist, patch.object(editor, 'produce_day') as daily, \
+                patch.object(editor, 'next_slot') as slots, patch.object(editor.sys, 'argv', ['run_agent_motion.py', '--preflight']):
+            editor.main()
+            self.assertEqual(state.read_bytes(), before)
+            self.assertEqual(output.read_text(), 'motion=true\nobserved_only=false\n')
+            persist.assert_not_called()
+            run.assert_not_called()
+            slots.assert_not_called()
+            with patch.object(editor.sys, 'argv', ['run_agent_motion.py']):
+                editor.main()
+            run.assert_called_once()
+            self.assertEqual(run.call_args.args[3:5], (self.site, '777'))
+            daily.assert_not_called()
+
+    def test_real_cli_preflight_imports_installed_queue_without_network_or_state_mutation(self):
+        from scripts import source_generation_queue
+        self.assertTrue(callable(source_generation_queue.has_source_work))
+        self.assertTrue(callable(source_generation_queue.run_source_queue))
+        output = self.site / 'real-preflight-output'
+        watched = [editor.STATE] + [editor.SITE / 'data' / name for name in
+                                  ('characters.json', 'discovery.json', 'creations.json')]
+        before = {path: path.read_bytes() for path in watched if path.exists()}
+        # Execute the actual CLI/import graph, not a sys.modules replacement.
+        # A Python audit guard makes any attempted network connection fail.
+        harness = '''import runpy, sys
+def forbid_network(event, args):
+    if event in ('socket.connect', 'socket.getaddrinfo'):
+        raise AssertionError('Preflight must not access the network')
+sys.addaudithook(forbid_network)
+sys.argv = [sys.argv[1], '--preflight']
+runpy.run_path(sys.argv[0], run_name='__main__')
+'''
+        environment = {'PATH': os.environ.get('PATH', '/usr/bin:/bin'), 'PYTHONDONTWRITEBYTECODE': '1',
+            'GITHUB_ACTIONS': 'true', 'GITHUB_REPOSITORY': editor.REPOSITORY, 'GITHUB_REF': 'refs/heads/main',
+            'GITHUB_RUN_ID': '777', 'GITHUB_OUTPUT': str(output)}
+        completed = subprocess.run([sys.executable, '-c', harness, str(editor.ROOT / 'scripts/run_agent_motion.py')],
+            cwd=editor.ROOT, env=environment, capture_output=True, text=True, timeout=20)
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        self.assertRegex(output.read_text(), r'^motion=(?:true|false)\nobserved_only=false\n$')
+        self.assertEqual({path: path.read_bytes() for path in before}, before)
 
     def test_finish_cut_never_renders_legacy_text_or_subtitle_streams(self):
         final = self.site / 'final.mp4'
