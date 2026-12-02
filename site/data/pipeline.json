@@ -55,12 +55,12 @@
       "caption_basis": "verified_motion_storyboard",
       "copy_note": "Content and character suggestions; no current trend popularity has been verified.",
       "plan_reserved_at": "2026-12-02T03:17:23.568258Z",
-      "status": "plan_ready",
-      "stage": "planning",
-      "message": "已保存分镜，准备使用归档白模生成 Matthew。",
+      "status": "generating_video",
+      "stage": "video",
+      "message": "白模已保存，正在提交角色动作视频。",
       "error_code": "",
-      "updated_at": "2026-12-02T03:17:30.335329Z",
-      "revision": "e80a3321418ccd3d2d7e07b2088e6d6b54e56f82f497a617049722f72973ca58",
+      "updated_at": "2026-12-02T03:17:31.705052Z",
+      "revision": "2a1da85d5d71a0fd1067403d6d411d54914982f7c7c34787a88e3b4170cc800a",
       "agent_plan": {
         "title": "Matthew",
         "hook": "Hands up—Matthew’s got the move.",
@@ -138,7 +138,8 @@
           "source_url": null,
           "observed_at": null
         }
-      ]
+      ],
+      "submission_reserved": true
     },
     {
       "id": "agent-2026-12-01-morning",
@@ -1131,5 +1132,5 @@
     "copy_provider": "openrouter",
     "copy_model": "openai/gpt-5.4-mini"
   },
-  "updated_at": "2026-12-02T03:17:30.335401Z"
+  "updated_at": "2026-12-02T03:17:31.705110Z"
 }
