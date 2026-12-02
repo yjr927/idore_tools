@@ -55,12 +55,12 @@
       "caption_basis": "verified_motion_storyboard",
       "copy_note": "Content and character suggestions; no current trend popularity has been verified.",
       "plan_reserved_at": "2026-12-02T03:17:23.568258Z",
-      "status": "rendering_sequence",
-      "stage": "edit",
-      "message": "正在完成 6 秒剪辑和英文字幕。",
+      "status": "pending_review",
+      "stage": "review",
+      "message": "Matthew 成片、英文文案和标签已保存，等待审核。",
       "error_code": "",
-      "updated_at": "2026-12-02T03:21:18.799305Z",
-      "revision": "7c2d4c781c4431fa801604e2a53e040dd44f2b744d43aff82e99a30b8f9a8daa",
+      "updated_at": "2026-12-02T03:21:23.065735Z",
+      "revision": "c6c55b95b6b0ee10f45bc3ea29adb746f2f1ab61308c970de823c4dd6b4c16ee",
       "agent_plan": {
         "title": "Matthew",
         "hook": "Hands up—Matthew’s got the move.",
@@ -140,7 +140,11 @@
         }
       ],
       "submission_reserved": true,
-      "remote_id": "gen-vid-1796181452-H8bDeWTrKIaz65GVtwXH"
+      "remote_id": "gen-vid-1796181452-H8bDeWTrKIaz65GVtwXH",
+      "video_path": "generated/video-ad14d69a54d6f8eba3606066.mp4",
+      "poster_path": "generated/video-ad14d69a54d6f8eba3606066.jpg",
+      "sha256": "ad14d69a54d6f8eba360606645bca6688565277ce8212cd35113b246359e8753",
+      "generated_at": "2026-12-02T03:21:22.927797Z"
     },
     {
       "id": "agent-2026-12-01-morning",
@@ -1133,5 +1137,5 @@
     "copy_provider": "openrouter",
     "copy_model": "openai/gpt-5.4-mini"
   },
-  "updated_at": "2026-12-02T03:21:18.799360Z"
+  "updated_at": "2026-12-02T03:21:23.065787Z"
 }
