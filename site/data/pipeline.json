@@ -123,12 +123,12 @@
         "left_start": "Matthew",
         "right_start": "Lumen"
       },
-      "status": "preparing_motion",
+      "status": "needs_attention",
       "stage": "motion",
-      "message": "正在读取双人原片并分别跟踪两人的动作。",
-      "error_code": "",
-      "updated_at": "2026-12-02T16:15:16.234777Z",
-      "revision": "a41b003c1a394c40a6c1f6b8e7cd1a919645e02a2fdbcaabf82a1bda987d4192"
+      "message": "双人制作未通过检查，已保存进度，未自动重复付费。",
+      "error_code": "duo_performer_tracking_lost",
+      "updated_at": "2026-12-02T16:15:25.334896Z",
+      "revision": "ae5c25b89a92cef9b376887855fc949ff9253ca7e21f13bb8decbbdc8aba7e27"
     },
     {
       "id": "agent-2026-12-02-morning",
@@ -1319,5 +1319,5 @@
     ],
     "duo_generation_status": "waiting_motion_support"
   },
-  "updated_at": "2026-12-02T16:15:16.234816Z"
+  "updated_at": "2026-12-02T16:15:25.335002Z"
 }
