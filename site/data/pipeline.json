@@ -2,6 +2,21 @@
   "schema_version": 1,
   "items": [
     {
+      "id": "agent-2026-12-02-morning",
+      "generation_method": "agent_motion",
+      "created_at": "2026-12-02T14:07:11.922615Z",
+      "sequence_slot": "2026-12-02-morning",
+      "title": "TikTok 热门复刻",
+      "source_scan_count": 20,
+      "eligible_trend_count": 3,
+      "status": "waiting_material",
+      "stage": "matching",
+      "message": "等待能提取动作、已确认造型变化，并有同分组角色照片的原片。",
+      "error_code": "",
+      "updated_at": "2026-12-02T14:07:11.925897Z",
+      "revision": "0ff948ed7f41b5ec8c37a15bee9ed64b4aac65158124336ddff64e678813234b"
+    },
+    {
       "id": "remake-matthew-bizzyboom-20261201",
       "created_at": "2026-12-02T03:17:23.555602Z",
       "generation_method": "character_remake",
@@ -1147,5 +1162,5 @@
     ],
     "duo_generation_status": "waiting_motion_support"
   },
-  "updated_at": "2026-12-02T04:55:09.910290Z"
+  "updated_at": "2026-12-02T14:07:11.925939Z"
 }
