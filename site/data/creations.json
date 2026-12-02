@@ -9,7 +9,7 @@
       "cast_type": "solo",
       "created_at": "2026-12-02T23:50:46.647008Z",
       "model": "bytedance/seedance-2.5",
-      "duration": 6.0,
+      "duration": 6,
       "resolution": "720p",
       "aspect_ratio": "9:16",
       "video_path": "generated/video-fb7b06ad7a69fcebfe74b8d8.mp4",
@@ -61,12 +61,12 @@
       ],
       "peer_count": 2,
       "hook": "A quick side sway, then that knee lift hits clean.",
-      "caption": "A quick side sway, then that knee lift hits clean.",
+      "caption": "A little side sway. A lot of cape.",
       "hashtags": [
-        "#KpopDance",
-        "#SuitDance",
-        "#SideSway",
-        "#KneeLift"
+        "#Matthew",
+        "#AICharacter",
+        "#DanceCover",
+        "#CapeStyle"
       ],
       "shots": [
         {
@@ -90,7 +90,16 @@
       "source_id": "tiktok-7708009813573209351",
       "generation_request_id": "agent-source-7708009813573209351",
       "subtitles": false,
-      "text_overlay": false
+      "text_overlay": false,
+      "caption_before_visual_review": "A quick side sway, then that knee lift hits clean.",
+      "hashtags_before_visual_review": [
+        "#KpopDance",
+        "#SuitDance",
+        "#SideSway",
+        "#KneeLift"
+      ],
+      "caption_basis": "generated_video_visual_review",
+      "copy_reviewed_at": "2026-12-02T23:58:32Z"
     },
     {
       "id": "video-514808d799ec3299668b8579",
@@ -100,7 +109,7 @@
       "cast_type": "solo",
       "created_at": "2026-12-02T03:21:22.927797Z",
       "model": "bytedance/seedance-2.5",
-      "duration": 6.0,
+      "duration": 6,
       "resolution": "720p",
       "aspect_ratio": "9:16",
       "video_path": "generated/video-514808d799ec3299668b8579.mp4",
@@ -393,5 +402,5 @@
       "timestamp_basis": "workflow_artifact"
     }
   ],
-  "updated_at": "2026-12-02T23:50:46.763198Z"
+  "updated_at": "2026-12-02T23:58:32Z"
 }

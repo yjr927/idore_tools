@@ -10,10 +10,30 @@ const TERMINAL_ERRORS = new Set(['deployment_failed', 'deployment_perms_error',
   'deployment_content_failed', 'deployment_cancelled', 'deployment_lost']);
 
 class RequestError extends Error {
-  constructor(phase, status = 0) {
-    super(`${phase} failed${status ? ` (HTTP ${status})` : ' (network or invalid response)'}.`);
+  constructor(phase, status = 0, detail = '') {
+    super(`${phase} failed${status ? ` (HTTP ${status})` : ' (network or invalid response)'}.${detail ? ` ${detail}` : ''}`);
     this.status = status;
   }
+}
+
+function safeErrorDetail(body, secrets) {
+  // Only these diagnostic fields may leave the API response; never stringify the body.
+  const clean = value => {
+    if (typeof value !== 'string') return '';
+    let text = value.replace(/[\p{Cc}\p{Cf}]/gu, ' ');
+    for (const secret of secrets) {
+      if (typeof secret === 'string' && secret) text = text.split(secret).join('[redacted]');
+    }
+    return text
+      .replace(/(?:https?:\/\/|www\.)\S+/gi, '[url removed]')
+      .replace(/\bBearer\s+\S+/gi, 'Bearer [redacted]')
+      .replace(/\b(?:github_pat_|gh[pousr]_)[A-Za-z0-9_]+\b/g, '[redacted]')
+      .replace(/\b[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g, '[redacted]')
+      .replace(/\b[A-Za-z0-9_-]{40,}\b/g, '[redacted]')
+      .replace(/\s+/g, ' ').trim();
+  };
+  const fields = [body?.code, body?.error?.code, body?.message, body?.error?.message];
+  return [...new Set(fields.map(clean).filter(Boolean))].join(' — ').slice(0, 300);
 }
 
 function positiveInteger(value, label) {
@@ -38,6 +58,7 @@ export async function deployPages(options, deps = {}) {
   const deadline = now() + timeout;
   const base = `/repos/${options.repository}`;
   const signal = options.signal;
+  const secrets = [options.token, options.oidcRequestToken];
   let deploymentId;
   let pending = false;
 
@@ -56,11 +77,15 @@ export async function deployPages(options, deps = {}) {
           'X-GitHub-Api-Version': '2022-11-28', 'Content-Type': 'application/json' },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
-      if (!response.ok) throw new RequestError(phase, response.status);
+      if (!response.ok) {
+        let detail = '';
+        try { detail = safeErrorDetail(await response.json(), secrets); } catch { /* Keep the HTTP status. */ }
+        throw new RequestError(phase, response.status, detail);
+      }
       if (response.status === 204) return {};
       return await response.json();
     } catch (error) {
-      // Never print response bodies, URLs, fetch exceptions, request headers, or OIDC tokens.
+      // Only pre-sanitized diagnostic fields may be printed, never bodies/headers/fetch exceptions.
       if (error instanceof RequestError) throw error;
       throw new RequestError(phase);
     }
@@ -104,6 +129,7 @@ export async function deployPages(options, deps = {}) {
       oidcToken = (await response.json()).value;
     }
     if (typeof oidcToken !== 'string' || !oidcToken || /[\r\n]/.test(oidcToken)) throw new Error();
+    secrets.push(oidcToken);
   } catch {
     throw new Error('Could not obtain Pages OIDC token; ensure job permission id-token: write.');
   }
@@ -126,11 +152,13 @@ export async function deployPages(options, deps = {}) {
     let errors = 0;
     while (true) {
       await pause(5000);
-      let status;
+      let status, detail;
       try {
-        status = (await request(`${base}/pages/deployments/${encodeURIComponent(deploymentId)}`, {
+        const result = await request(`${base}/pages/deployments/${encodeURIComponent(deploymentId)}`, {
           phase: 'Pages deployment status',
-        })).status;
+        });
+        status = result.status;
+        if (TERMINAL_ERRORS.has(status)) detail = safeErrorDetail(result, secrets);
         errors = 0;
       } catch (error) {
         if (++errors >= 10 || [401, 403].includes(error.status)) throw error;
@@ -143,7 +171,7 @@ export async function deployPages(options, deps = {}) {
       }
       if (TERMINAL_ERRORS.has(status)) {
         pending = false;
-        throw new Error(`Pages deployment ended: ${status}.`);
+        throw new Error(`Pages deployment ended: ${status}.${detail ? ` ${detail}` : ''}`);
       }
       log('Pages deployment is still processing.');
     }

@@ -17,7 +17,10 @@ function fixture(responses) {
       assert.ok(response, `Unexpected request ${init.method} ${url}`);
       if (response.throw) throw new Error('never-log-token never-log-oidc');
       return { ok: response.status === undefined || response.status < 400,
-        status: response.status || 200, json: async () => response.body };
+        status: response.status || 200, json: async () => {
+          if (response.invalidJson) throw new Error('never-log-token malformed response body');
+          return response.body;
+        } };
     },
   } };
 }
@@ -64,6 +67,57 @@ test('ambiguous create failure never repeats POST or exposes response credential
     assert.equal(posts(f).length, 1);
     assert.equal(f.calls.length, 2);
   }
+});
+
+test('HTTP create refusal retains only safe code and reason without retrying or cancelling another deployment', async () => {
+  const f = fixture([{ body: artifact }, { status: 400, body: {
+    code: 'deployment_in_progress',
+    message: 'Another deployment is active.\nCheck https://api.github.com/private?token=secret '
+      + 'never-log-token never-log-oidc runner-secret ghp_opaquecredential github_pat_othercredential '
+      + 'eyJhbGciOiJSUzI1NiJ9.eyJhdWQiOiJwYWdlcyJ9.signature Bearer arbitrary-secret\u001b\u202E',
+    headers: { Authorization: 'must-not-print-headers' }, internal: 'must-not-print-body',
+  } }]);
+  await assert.rejects(deployPages({ ...options, oidcRequestToken: 'runner-secret' }, f.deps), error => {
+    assert.match(error.message, /HTTP 400/);
+    assert.match(error.message, /deployment_in_progress/);
+    assert.match(error.message, /Another deployment is active/);
+    assert.doesNotMatch(error.message, /https?:|never-log|runner-secret|opaquecredential|othercredential|eyJ|arbitrary-secret|must-not-print|[\p{Cc}\p{Cf}]/u);
+    return true;
+  });
+  assert.equal(posts(f).length, 1);
+  assert.equal(f.calls.length, 2);
+  assert.ok(f.logs.every(line => !/secret|never-log|must-not-print/.test(line)));
+});
+
+test('API diagnostic is capped at 300 characters and malformed error bodies preserve HTTP status', async () => {
+  const f = fixture([{ body: artifact }, { status: 400, body: { message: 'Pages deployment is busy. '.repeat(100) } }]);
+  await assert.rejects(deployPages(options, f.deps), error => {
+    const prefix = 'Pages deployment creation failed (HTTP 400). ';
+    assert.ok(error.message.startsWith(prefix));
+    assert.equal(error.message.slice(prefix.length).length, 300);
+    return true;
+  });
+  const malformed = fixture([{ body: artifact }, { status: 400, invalidJson: true }]);
+  await assert.rejects(deployPages(options, malformed.deps), { message: 'Pages deployment creation failed (HTTP 400).' });
+  assert.equal(posts(malformed).length, 1);
+  assert.equal(malformed.calls.length, 2);
+});
+
+test('terminal deployment error includes safe nested reason and never cancels a terminal deployment', async () => {
+  const f = fixture([{ body: artifact }, { body: created }, { body: {
+    status: 'deployment_failed', error: { code: 'deployment_busy',
+      message: 'Deployment could not start. never-log-oidc https://private.example/details' },
+    headers: { Authorization: 'never-log-token' }, unrelated: 'must-not-print-body',
+  } }]);
+  await assert.rejects(deployPages(options, f.deps), error => {
+    assert.match(error.message, /deployment_failed/);
+    assert.match(error.message, /deployment_busy/);
+    assert.match(error.message, /Deployment could not start/);
+    assert.doesNotMatch(error.message, /never-log|https?:|must-not-print/);
+    return true;
+  });
+  assert.equal(posts(f).length, 1);
+  assert.equal(f.calls.length, 3);
 });
 
 test('status transport error only retries GET; terminal failure stays failed', async () => {

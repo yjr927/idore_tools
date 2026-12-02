@@ -117,8 +117,8 @@
           "likes": "332.2K"
         }
       },
-      "updated_at": "2026-12-02T23:50:46.764379Z",
-      "revision": "e4b86f203ebc21b31275117814aff74428852b5beade47d226a5b607c8994b2f",
+      "updated_at": "2026-12-02T23:58:32Z",
+      "revision": "5e7f604e95a97fe743397aab0100279d11dd7497bd3765194140c93d11efa1c1",
       "source_scan_count": 1,
       "eligible_trend_count": 1,
       "planner_hold_reason": "The approved identity photo is styles_ready=false, but this trend requires the documented suit outfit and no transformation support is available in the supplied image set.",
@@ -193,12 +193,12 @@
           "overlay": ""
         }
       ],
-      "caption": "A quick side sway, then that knee lift hits clean.",
+      "caption": "A little side sway. A lot of cape.",
       "hashtags": [
-        "#KpopDance",
-        "#SuitDance",
-        "#SideSway",
-        "#KneeLift"
+        "#Matthew",
+        "#AICharacter",
+        "#DanceCover",
+        "#CapeStyle"
       ],
       "hook": "A quick side sway, then that knee lift hits clean.",
       "agent_plan": {
@@ -264,7 +264,16 @@
       "video_path": "generated/video-fb7b06ad7a69fcebfe74b8d8.mp4",
       "poster_path": "generated/video-fb7b06ad7a69fcebfe74b8d8.jpg",
       "sha256": "fb7b06ad7a69fcebfe74b8d8d3bf1d89dadeee16e1fce1ee28f0f390976751b4",
-      "generated_at": "2026-12-02T23:50:46.647008Z"
+      "generated_at": "2026-12-02T23:50:46.647008Z",
+      "caption_before_visual_review": "A quick side sway, then that knee lift hits clean.",
+      "hashtags_before_visual_review": [
+        "#KpopDance",
+        "#SuitDance",
+        "#SideSway",
+        "#KneeLift"
+      ],
+      "caption_basis": "generated_video_visual_review",
+      "copy_reviewed_at": "2026-12-02T23:58:32Z"
     },
     {
       "id": "agent-2026-12-02-afternoon",
@@ -1875,7 +1884,7 @@
     ],
     "duo_generation_status": "enabled"
   },
-  "updated_at": "2026-12-02T23:50:48.882472Z",
+  "updated_at": "2026-12-02T23:58:32Z",
   "source_queue": [
     {
       "id": "source-7712632646970494222",
