@@ -1296,7 +1296,8 @@
     "run-46560623113",
     "run-46593574249",
     "run-46809640551",
-    "run-46921902132"
+    "run-46921902132",
+    "run-46923455510"
   ],
   "settings": {
     "daily_limit": 4,
@@ -1314,10 +1315,10 @@
       "Matthew"
     ],
     "duo_character_groups": [
-      "Lumen",
-      "Matthew"
+      "Matthew",
+      "Lumen"
     ],
-    "duo_generation_status": "waiting_motion_support"
+    "duo_generation_status": "enabled"
   },
-  "updated_at": "2026-12-02T16:15:25.335002Z"
+  "updated_at": "2026-12-02T16:49:35.065713Z"
 }
