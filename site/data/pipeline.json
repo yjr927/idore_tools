@@ -57,10 +57,10 @@
       "plan_reserved_at": "2026-12-02T03:17:23.568258Z",
       "status": "plan_ready",
       "stage": "planning",
-      "message": "Matthew 分镜及英文文案已保存。",
+      "message": "已保存分镜，准备使用归档白模生成 Matthew。",
       "error_code": "",
-      "updated_at": "2026-12-02T03:17:29.230777Z",
-      "revision": "402a1cfbe1b07913b7b912ea2b27fce649f1e8ab811c031e171b0bde21e42072",
+      "updated_at": "2026-12-02T03:17:30.335329Z",
+      "revision": "e80a3321418ccd3d2d7e07b2088e6d6b54e56f82f497a617049722f72973ca58",
       "agent_plan": {
         "title": "Matthew",
         "hook": "Hands up—Matthew’s got the move.",
@@ -88,7 +88,57 @@
             "action": "4-6s: complete the final hand gesture in the same order and rhythm, ending with the hands still clearly in frame."
           }
         ]
-      }
+      },
+      "title": "Matthew",
+      "hook": "Hands up—Matthew’s got the move.",
+      "shots": [
+        {
+          "framing": "wide",
+          "overlay": "Hands up—Matthew starts calm.",
+          "action": "0-2s: keep the opening stance and hand position visible, with a wide full-body framing and steady rhythm."
+        },
+        {
+          "framing": "medium",
+          "overlay": "Clean rhythm. Same flow.",
+          "action": "2-4s: continue the same hand-led dance sequence, preserving the exact body timing and visible hands in a medium-wide crop."
+        },
+        {
+          "framing": "wide",
+          "overlay": "Finish on the gesture.",
+          "action": "4-6s: complete the final hand gesture in the same order and rhythm, ending with the hands still clearly in frame."
+        }
+      ],
+      "caption": "Matthew keeps it clean and steady with this faceless clay dance remake. Just a tight rhythm, clear hand work, and the full body groove.",
+      "hashtags": [
+        {
+          "tag": "#Matthew",
+          "category": "brand",
+          "reason": "Matches the supplied character and planned hand-gesture video.",
+          "source_url": null,
+          "observed_at": null
+        },
+        {
+          "tag": "#VirtualIdol",
+          "category": "content",
+          "reason": "Matches the supplied character and planned hand-gesture video.",
+          "source_url": null,
+          "observed_at": null
+        },
+        {
+          "tag": "#ClayDance",
+          "category": "content",
+          "reason": "Matches the supplied character and planned hand-gesture video.",
+          "source_url": null,
+          "observed_at": null
+        },
+        {
+          "tag": "#FacelessDance",
+          "category": "content",
+          "reason": "Matches the supplied character and planned hand-gesture video.",
+          "source_url": null,
+          "observed_at": null
+        }
+      ]
     },
     {
       "id": "agent-2026-12-01-morning",
@@ -1081,5 +1131,5 @@
     "copy_provider": "openrouter",
     "copy_model": "openai/gpt-5.4-mini"
   },
-  "updated_at": "2026-12-02T03:17:29.230820Z"
+  "updated_at": "2026-12-02T03:17:30.335401Z"
 }
