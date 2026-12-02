@@ -5,7 +5,7 @@ import worker from '../worker/index.mjs';
 const id = '7704859708200389902';
 const image = 'https://raw.githubusercontent.com/yjr927/idore_tools/' + 'a'.repeat(40) + '/site/characters/Elias/Elias%E6%95%B4%E4%BD%93.png';
 function sample() {
-  return {planner_contract_version:2,slot:'2026-11-22-evening', model:'openai/gpt-5.4-mini',
+  return {planner_contract_version:3,slot:'2026-11-22-evening', model:'openai/gpt-5.4-mini',
     trends:[{id:'tiktok-' + id, source_url:'https://www.tiktok.com/@example/video/' + id, title:'Glance back',
       mechanic:'Turns to the camera', notes:'A single cut', material_group:'male',cast_type:'solo',
       metrics:{likes:1000,views:20000}, other_creators:2, observed_at:'2026-11-22T17:02:00Z'}],
@@ -27,7 +27,7 @@ test('compiles a fixed multimodal prompt with pinned images and no model host cr
   assert.equal(res.status,200);
   const payload = await res.json();
   assert.deepEqual(Object.keys(payload).sort(),['messages','model','photo_ids','planner_contract_version','response_format','source_ids']);
-  assert.equal(payload.planner_contract_version,2);
+  assert.equal(payload.planner_contract_version,3);
   assert.deepEqual(payload.source_ids,['tiktok-'+id]);
   assert.deepEqual(payload.photo_ids,['elias']);
   assert.equal(payload.response_format.json_schema.strict,true);
@@ -101,7 +101,7 @@ test('accepts only matched photo, valid copy and source, handles hold without si
   const reply = await accept(plan);
   assert.deepEqual(await reply.json(),{...plan,shots:plan.shots.map(s=>({...s,overlay:''}))});
   assert.equal((await accept({...plan,shots:plan.shots.map(s=>({...s,overlay:''}))})).status,200);
-  assert.deepEqual(await (await accept({decision:'hold'})).json(),{decision:'hold',hold_reason_code:'',hold_reason:''});
+  assert.equal((await accept({decision:'hold'})).status,422);
   for (const mutate of [
     x => {x.trend_id='other';},
     x => {x.shots[0].photo_id='unknown';},
@@ -132,15 +132,39 @@ test('qualified motion instructions use the exact supplied source and exclude co
   assert.match(payload.messages[0].content,/static identity photo is expected/);
   assert.match(payload.messages[0].content,/not deciding whether this work should be produced/);
   assert.ok(payload.response_format.json_schema.schema.required.includes('hold_reason'));
+  assert.deepEqual(payload.response_format.json_schema.schema.properties.decision.enum,['render']);
   const stale={...s};delete stale.planner_contract_version;
   assert.deepEqual(await(await call('request',stale)).json(),{error:'planner_contract_mismatch'});
 });
 test('specific incompatibility reasons survive safely without returning URLs or credentials',async()=>{
   const s=sample();
+  s.trends.push({...s.trends[0],id:'tiktok-7704859708200389903',source_url:'https://www.tiktok.com/@example/video/7704859708200389903'});
+  const compiled=await(await call('request',s)).json();
+  assert.deepEqual(compiled.response_format.json_schema.schema.properties.decision.enum,['render','hold']);
   for(const [reason,expected]of [['The identity photo is fully obscured.','The identity photo is fully obscured.'],
       ['https://private.invalid/ref?token=secret',''],['sk-or-abcdefghijklmnop',''],['x'.repeat(501),'']]){
     const response=await call('accept',{slate:s,response:JSON.stringify({decision:'hold',
       hold_reason_code:'identity_reference_unusable',hold_reason:reason})});
     assert.deepEqual(await response.json(),{decision:'hold',hold_reason_code:'identity_reference_unusable',hold_reason:expected});
   }
+});
+test('a qualified single suit dance with no transformation is render-only despite styles_ready=false',async()=>{
+  const s=sample();s.trends[0].transformation='none';s.photos[0].styles_ready=false;
+  s.trends[0].mechanic='One performer in a black suit, white shirt and blue tie shifts weight with hands at waist.';
+  const compiled=await(await call('request',s)).json();
+  const properties=compiled.response_format.json_schema.schema.properties;
+  assert.deepEqual(properties.decision.enum,['render']);
+  assert.deepEqual(properties.trend_id.enum,['tiktok-'+id]);
+  assert.deepEqual(properties.shots.items.properties.photo_id.enum,['elias']);
+  assert.deepEqual(properties.hold_reason.enum,['']);
+  assert.match(compiled.messages[0].content,/Source clothing is observation data/);
+  assert.match(compiled.messages[0].content,/only the explicit transformation field/);
+  assert.equal((await call('accept',{slate:s,response:JSON.stringify(script())})).status,200);
+  const observedFailure={decision:'hold',hold_reason_code:'approved_styles_missing',
+    hold_reason:'The approved identity photo is styles_ready=false, but this trend requires the documented suit outfit and no transformation support is available in the supplied image set.'};
+  const rejected=await call('accept',{slate:s,response:JSON.stringify(observedFailure)});
+  assert.equal(rejected.status,422);
+  assert.deepEqual(await rejected.json(),{error:'invalid_output'});
+  const incompatible=structuredClone(s);incompatible.trends[0].transformation='outfit';
+  assert.equal((await call('request',incompatible)).status,422);
 });

@@ -49,7 +49,11 @@
     return { ...item, title: text(item.title, 180) || '未命名的制作任务', character: text(item.character, 80), source_id: /^\d{10,25}$/.test(sourceId) ? sourceId : '', source_url: original(item.source_url, sourceId)?.url || '', material_group: Object.hasOwn(MATERIALS, item.material_group) ? item.material_group : 'unknown', cast_type: Object.hasOwn(CASTS, item.cast_type) ? item.cast_type : 'unknown', revision: revision(item.revision) ? item.revision : '', message: ['insufficient_quota', 'insufficient_credits'].includes(item.error_code) ? quotaMessage : safeMessage(item.message), video: mediaUrl(item.video_path), poster: mediaUrl(item.poster_path, 'image'), clay: mediaUrl(item.clay_path), image: mediaUrl(item.character_image, 'image') || (item.character === 'KAI' ? KAI : ''), caption: text(item.caption, 6000), captions: Array.isArray(item.captions) ? item.captions.filter(value => typeof value === 'string').slice(0, 5).map(value => text(value, 6000)) : [], hashtags: Array.isArray(item.hashtags) ? item.hashtags.slice(0, 50) : [] };
   }
   function productionItems(data) {
-    const rows = data.items.map(normalizeItem).filter(Boolean), ids = new Set(rows.map(row => row.id));
+    const sourceMode = Array.isArray(data.source_queue) && data.source_queue.length > 0;
+    const rows = data.items.filter(item => !(sourceMode && item?.generation_method === 'agent_motion'
+      && item.status === 'needs_attention' && item.error_code === 'no_fit'
+      && !item.source_id && !item.trend_id && !item.remote_id && !item.video_path && !item.agent_plan))
+      .map(normalizeItem).filter(Boolean), ids = new Set(rows.map(row => row.id));
     if (Array.isArray(data.source_queue)) for (const source of data.source_queue.slice(0, 2000)) {
       if (!source || !ident(source.production_item_id) || ids.has(source.production_item_id)) continue;
       const row = normalizeItem({ id: source.production_item_id, title: source.title || source.source_title,

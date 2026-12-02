@@ -513,6 +513,25 @@ def send_draft(document, item):
             os.chmod(receipt, 0o600)
 
 
+def source_motion_ready_for_review(item):
+    """Only the completed, originally bound source film enters manual review."""
+    plan = item.get('agent_plan') or {}
+    binding = item.get('motion_binding') or []
+    source_id, source_url = item.get('source_id'), item.get('source_url')
+    return (item.get('generation_method') == 'agent_motion'
+            and item.get('status') == 'pending_review' and not item.get('upload_reserved')
+            and isinstance(item.get('video_path'), str)
+            and re.fullmatch(r'generated/video-[0-9a-f]{24}\.mp4', item['video_path']) is not None
+            and isinstance(item.get('sha256'), str)
+            and re.fullmatch(r'[0-9a-f]{64}', item['sha256']) is not None
+            and isinstance(source_id, str) and re.fullmatch(r'tiktok-[0-9]{10,25}', source_id) is not None
+            and isinstance(source_url, str)
+            and re.fullmatch(r'https://www\.tiktok\.com/@[A-Za-z0-9._]+/video/' + source_id[7:], source_url) is not None
+            and isinstance(plan, dict) and plan.get('source_id') == source_id and plan.get('source_url') == source_url
+            and isinstance(binding, list) and len(binding) == 4 and binding[:2] == [source_id, source_url]
+            and item.get('trend_id', source_id) == source_id)
+
+
 def main():
     if os.environ.get('GITHUB_ACTIONS') != 'true' or os.environ.get('GITHUB_REPOSITORY') != REPOSITORY:
         print('This pipeline runs in the authorized GitHub repository only.')
@@ -567,9 +586,10 @@ def main():
                 raise PipelineError('missing_item', '任务不存在，请刷新。')
             if settings.get('revision') != item.get('revision'):
                 raise PipelineError('stale_review', '任务已有更新，请刷新后重试。')
-            completed_remake_review = (item.get('generation_method') in ('character_remake', 'duo_motion')
-                                       and bool(item.get('video_path')) and action in ('approve', 'reject'))
-            if (item.get('agent_plan') or item.get('generation_method') == 'agent_motion') and not completed_remake_review:
+            completed_agent_review = (action in ('approve', 'reject')
+                and ((item.get('generation_method') in ('character_remake', 'duo_motion') and bool(item.get('video_path')))
+                     or source_motion_ready_for_review(item)))
+            if (item.get('agent_plan') or item.get('generation_method') == 'agent_motion') and not completed_agent_review:
                 raise PipelineError('not_ready', '该作品由 Agent 管理，请在成片库查看生成和收件箱状态。')
             if action == 'approve':
                 token = os.environ.get('TIKTOK_ACCESS_TOKEN', '').strip()

@@ -276,8 +276,8 @@ class PipelineRunnerTests(unittest.TestCase):
         self.assertEqual(code, 1)
         paid_render.assert_not_called()
 
-    def test_completed_character_remake_can_be_reviewed_but_not_rerendered_or_recopied(self):
-        for method in ('character_remake', 'duo_motion'):
+    def test_completed_agent_films_can_be_reviewed_but_not_rerendered_or_recopied(self):
+        for method in ('character_remake', 'duo_motion', 'agent_motion'):
             with self.subTest(generation_method=method):
                 original = self.approved()
                 original.update(status='pending_review', generation_method=method,
@@ -286,12 +286,17 @@ class PipelineRunnerTests(unittest.TestCase):
                     original.update(character='Matthew + Lumen', cast_type='group', participant_count=2,
                                     source_roles=['Matthew', 'Lumen'],
                                     agent_plan={'photo_ids':['matthew', 'lumen']})
+                elif method == 'agent_motion':
+                    original['agent_plan'].update(source_id=original['source_id'], source_url=original['source_url'])
+                    original['motion_binding'] = [original['source_id'], original['source_url'], 'matthew', 'b' * 64]
                 touch(original)
                 with patch.object(runner,'send_draft') as send, patch.object(runner,'generate_video') as generate, \
                         patch.object(runner,'copy_for') as copy_call:
                     code, saved = self.run_action(copy.deepcopy(original),'approve',caption='Matthew caught the beat.',hashtags='#Matthew #CharacterEdit')
                     self.assertEqual(code,0)
                     self.assertEqual(saved['items'][0]['status'],'approved')
+                    self.assertTrue(approved_content(saved['items'][0]))
+                    self.assertEqual(saved['items'][0]['approval']['sha256'], original['sha256'])
                     send.assert_called_once()
                     code, saved = self.run_action(copy.deepcopy(original),'reject')
                     self.assertEqual(code,0)
@@ -303,6 +308,36 @@ class PipelineRunnerTests(unittest.TestCase):
                     send.assert_called_once()
                     generate.assert_not_called()
                     copy_call.assert_not_called()
+
+    def test_source_motion_review_rejects_unfinished_or_unbound_media_without_side_effects(self):
+        original = self.approved()
+        original.update(status='pending_review', generation_method='agent_motion', approval={'status':'pending'},
+                        agent_plan={'source_id': original['source_id'], 'source_url': original['source_url']},
+                        motion_binding=[original['source_id'], original['source_url'], 'matthew', 'b' * 64])
+        invalid = [
+            {'status': status} for status in ('planning', 'generating_video', 'rendering_sequence', 'generated', 'needs_attention')
+        ] + [
+            {'video_path': ''}, {'video_path': 'reference-assets/clay.mp4'},
+            {'sha256': ''}, {'sha256': 'invalid'}, {'source_id': ''}, {'source_url': ''},
+            {'source_url': 'https://www.tiktok.com/@test/video/9999999999999999999'},
+            {'agent_plan': {}}, {'agent_plan': {'source_id': 'tiktok-9999999999999999999', 'source_url': original['source_url']}},
+            {'motion_binding': []}, {'motion_binding': ['tiktok-9999999999999999999', original['source_url'], 'matthew', 'b' * 64]},
+            {'trend_id': 'tiktok-9999999999999999999'}, {'upload_reserved': True},
+        ]
+        with patch.object(runner, 'send_draft') as send, patch.object(runner, 'generate_video') as generate, \
+                patch.object(runner, 'copy_for') as copy_call:
+            for change in invalid:
+                for action in ('approve', 'reject'):
+                    with self.subTest(change=change, action=action):
+                        item = dict(copy.deepcopy(original), **change)
+                        touch(item)
+                        code, saved = self.run_action(item, action, caption='Matthew caught the beat.', hashtags='#Matthew #Dance')
+                        self.assertEqual(code, 1)
+                        self.assertEqual(saved['last_error']['code'], 'not_ready')
+                        self.assertEqual(saved['items'][0], item)
+            send.assert_not_called()
+            generate.assert_not_called()
+            copy_call.assert_not_called()
 
     def test_planned_motion_rechecks_real_evidence_and_returns_unarchived_clip(self):
         source_id = '1234567890123456789'

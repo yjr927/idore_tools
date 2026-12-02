@@ -26,7 +26,7 @@ WORKER = 'https://idore-tools.yjr927.workers.dev/agent/plan/'
 OPENROUTER = 'https://openrouter.ai/api/v1/chat/completions'
 MAX_RESULT = 256 * 1024
 ROOT = Path(__file__).resolve().parents[1]
-PLANNER_CONTRACT_VERSION = 2
+PLANNER_CONTRACT_VERSION = 3
 HOLD_REASON_CODES = {'identity_reference_unusable', 'motion_evidence_insufficient',
                      'cast_mismatch', 'approved_styles_missing'}
 
@@ -245,6 +245,10 @@ def _validate(raw, candidates, photos, model):
     if not isinstance(raw, dict):
         raise FilmPlanError('invalid_output')
     if raw.get('decision') == 'hold':
+        if len(candidates) == 1:
+            # Fixed-source qualification belongs to code, not a second model
+            # casting decision. A refusal is invalid output, never a new gate.
+            raise FilmPlanError('invalid_output')
         raise FilmPlanError('no_fit', safe_reason=raw.get('hold_reason'), hold_reason_code=raw.get('hold_reason_code'))
     tid = raw.get('trend_id')
     trend = candidates.get(tid) if isinstance(tid, str) else None

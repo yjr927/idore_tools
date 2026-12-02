@@ -52,6 +52,16 @@ test('queue placeholders cannot supply actions, media or unrelated source URLs',
   assert.ok(!row.message.includes('secretcredential'));
 });
 
+test('old unbound slot holds do not appear as extra source jobs; bound or paid video jobs stay visible', () => {
+  const {api} = harness();
+  const legacy = {id:'agent-old-morning', generation_method:'agent_motion', status:'needs_attention', error_code:'no_fit', plan_reserved_at:'2026-12-02T14:00:00Z'};
+  const rows = api.productionItems({source_queue:[queued], items:[legacy,
+    {...legacy, id:'bound-hold', source_id:'tiktok-'+sourceId}, {...legacy, id:'remote-job', remote_id:'provider-job'}]});
+  assert.equal(rows.length, 3);
+  assert.ok(!rows.some(row => row.id === legacy.id));
+  assert.equal(api.productionItems({items:[legacy]}).length, 1);
+});
+
 test('continue production dispatches the source workflow once, never the recovery-only workflow', async () => {
   const {api, requests} = harness(); api.connect();
   await api.dispatch('sync', null, {consent:true});

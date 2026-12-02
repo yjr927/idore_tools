@@ -14,10 +14,10 @@
       "approval": {
         "status": "pending"
       },
-      "status": "needs_attention",
+      "status": "queued",
       "stage": "planning",
-      "error_code": "no_fit",
-      "message": "这条原片的分镜暂未通过：The approved identity photo is styles_ready=false, but this trend requires the documented suit outfit and no transformation support is available in the supplied image set. 本条任务已保留，其他原片可继续处理。",
+      "error_code": "",
+      "message": "已修复原片服装被误当成角色造型要求的问题；保留 Matthew 服装，仅复刻动作。",
       "source_url": "https://www.tiktok.com/@shob777/video/7708009813573209351",
       "source_title": "ILLIT 单人西装舞：扶腰侧摆、抬膝与脸侧手势",
       "source_snapshot": {
@@ -117,13 +117,23 @@
           "likes": "332.2K"
         }
       },
-      "updated_at": "2026-12-02T23:38:39.198904Z",
-      "revision": "9db5fc8a7a66b2ad9a2d7b7fe9537ef7916a4c211f7f14f791dedd9b2d3f28d8",
+      "updated_at": "2026-12-02T23:41:39.293977Z",
+      "revision": "ae54813a8ada64e49686a3dbbc1091666d413f9b87b059c05ebdf9fa13adfbf2",
       "source_scan_count": 1,
       "eligible_trend_count": 1,
-      "plan_reserved_at": "2026-12-02T23:38:35.607310Z",
       "planner_hold_reason": "The approved identity photo is styles_ready=false, but this trend requires the documented suit outfit and no transformation support is available in the supplied image set.",
-      "planner_hold_reason_provided": true
+      "planner_hold_reason_provided": true,
+      "planning_attempts": [
+        {
+          "reserved_at": "2026-12-02T23:38:35.607310Z",
+          "completed_at": "2026-12-02T23:38:39.198904Z",
+          "outcome": "no_fit",
+          "reason": "The approved identity photo is styles_ready=false, but this trend requires the documented suit outfit and no transformation support is available in the supplied image set.",
+          "planner_contract_version": 2,
+          "repair": "Preserve the approved character wardrobe for this verified no-transformation source."
+        }
+      ],
+      "planning_repair": "fixed-source-wardrobe-v3"
     },
     {
       "id": "agent-2026-12-02-afternoon",
@@ -309,13 +319,13 @@
               ],
               "ambiguous_frames": [],
               "identity_switches_allowed": false,
-              "requested_start_seconds": 0.0,
+              "requested_start_seconds": 0,
               "window_duration_seconds": 6,
               "pose_image_mode": true,
               "source_frame_index": 19,
               "source_start_frame": 0,
-              "source_fps": 30.0,
-              "source_start_seconds": 0.0
+              "source_fps": 30,
+              "source_start_seconds": 0
             }
           },
           {
@@ -343,13 +353,13 @@
               ],
               "ambiguous_frames": [],
               "identity_switches_allowed": false,
-              "requested_start_seconds": 3.0,
+              "requested_start_seconds": 3,
               "window_duration_seconds": 6,
               "pose_image_mode": true,
               "source_frame_index": 94,
               "source_start_frame": 90,
-              "source_fps": 30.0,
-              "source_start_seconds": 3.0
+              "source_fps": 30,
+              "source_start_seconds": 3
             }
           },
           {
@@ -380,13 +390,13 @@
               ],
               "ambiguous_frames": [],
               "identity_switches_allowed": false,
-              "requested_start_seconds": 6.0,
+              "requested_start_seconds": 6,
               "window_duration_seconds": 6,
               "pose_image_mode": true,
               "source_frame_index": 219,
               "source_start_frame": 180,
-              "source_fps": 30.0,
-              "source_start_seconds": 6.0
+              "source_fps": 30,
+              "source_start_seconds": 6
             }
           },
           {
@@ -414,13 +424,13 @@
               ],
               "ambiguous_frames": [],
               "identity_switches_allowed": false,
-              "requested_start_seconds": 9.0,
+              "requested_start_seconds": 9,
               "window_duration_seconds": 6,
               "pose_image_mode": true,
               "source_frame_index": 274,
               "source_start_frame": 270,
-              "source_fps": 30.0,
-              "source_start_seconds": 9.0
+              "source_fps": 30,
+              "source_start_seconds": 9
             }
           },
           {
@@ -450,13 +460,13 @@
               ],
               "ambiguous_frames": [],
               "identity_switches_allowed": false,
-              "requested_start_seconds": 12.0,
+              "requested_start_seconds": 12,
               "window_duration_seconds": 6,
               "pose_image_mode": true,
               "source_frame_index": 364,
               "source_start_frame": 360,
-              "source_fps": 30.0,
-              "source_start_seconds": 12.0
+              "source_fps": 30,
+              "source_start_seconds": 12
             }
           },
           {
@@ -490,13 +500,13 @@
               ],
               "ambiguous_frames": [],
               "identity_switches_allowed": false,
-              "requested_start_seconds": 15.0,
+              "requested_start_seconds": 15,
               "window_duration_seconds": 6,
               "pose_image_mode": true,
               "source_frame_index": 498,
               "source_start_frame": 450,
-              "source_fps": 30.0,
-              "source_start_seconds": 15.0
+              "source_fps": 30,
+              "source_start_seconds": 15
             }
           },
           {
@@ -531,13 +541,13 @@
               ],
               "ambiguous_frames": [],
               "identity_switches_allowed": false,
-              "requested_start_seconds": 18.0,
+              "requested_start_seconds": 18,
               "window_duration_seconds": 6,
               "pose_image_mode": true,
               "source_frame_index": 611,
               "source_start_frame": 540,
-              "source_fps": 30.0,
-              "source_start_seconds": 18.0
+              "source_fps": 30,
+              "source_start_seconds": 18
             }
           }
         ],
@@ -1734,7 +1744,7 @@
     ],
     "duo_generation_status": "enabled"
   },
-  "updated_at": "2026-12-02T23:38:40.380789Z",
+  "updated_at": "2026-12-02T23:41:39.294101Z",
   "source_queue": [
     {
       "id": "source-7712632646970494222",
@@ -2001,10 +2011,10 @@
       "first_collected_at": "2026-12-02T16:02:58.765000+00:00",
       "last_source_observed_at": "2026-12-02T16:02:58.765000+00:00",
       "created_at": "2026-12-02T23:38:31.721111Z",
-      "updated_at": "2026-12-02T23:38:40.380714Z",
-      "status": "needs_attention",
-      "message": "这条原片的分镜暂未通过：The approved identity photo is styles_ready=false, but this trend requires the documented suit outfit and no transformation support is available in the supplied image set. 本条任务已保留，其他原片可继续处理。",
-      "error_code": "no_fit"
+      "updated_at": "2026-12-02T23:41:39.293977Z",
+      "status": "queued",
+      "message": "已修复原片服装被误当成角色造型要求的问题；保留 Matthew 服装，仅复刻动作。",
+      "error_code": ""
     },
     {
       "id": "source-7706633304702848276",
