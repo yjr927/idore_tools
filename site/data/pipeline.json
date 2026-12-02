@@ -2,6 +2,22 @@
   "schema_version": 1,
   "items": [
     {
+      "id": "agent-2026-12-02-afternoon",
+      "generation_method": "agent_motion",
+      "created_at": "2026-12-02T23:23:39.851586Z",
+      "sequence_slot": "2026-12-02-afternoon",
+      "title": "TikTok 热门复刻",
+      "source_scan_count": 21,
+      "eligible_trend_count": 2,
+      "plan_reserved_at": "2026-12-02T23:23:39.947565Z",
+      "status": "agent_planning",
+      "stage": "planning",
+      "message": "正在向 OpenRouter 提交分镜策划请求。",
+      "error_code": "",
+      "updated_at": "2026-12-02T23:23:39.947588Z",
+      "revision": "c7d95f477d38d9829d5bbdf9ef804b95253d81c2a514ff5593b5a88463d71c78"
+    },
+    {
       "id": "duo-2026-12-02-morning",
       "created_at": "2026-12-02T16:15:16.226643Z",
       "sequence_slot": "2026-12-02-morning",
@@ -1594,5 +1610,5 @@
     ],
     "duo_generation_status": "enabled"
   },
-  "updated_at": "2026-12-02T16:52:43.125767Z"
+  "updated_at": "2026-12-02T23:23:39.947630Z"
 }
