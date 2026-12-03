@@ -264,8 +264,16 @@
         },
         "images": {
           "material-1c7c4c0ab1c82e5b44bd8b6d": {
-            "status": "reserved",
-            "reserved_at": "2026-12-03T02:54:44.311484Z"
+            "status": "generated",
+            "reserved_at": "2026-12-03T02:54:44.311484Z",
+            "result": {
+              "character_id": "material-1c7c4c0ab1c82e5b44bd8b6d",
+              "original_sha256": "548abd02a742d94571702a9573179eacd83b2f220f84f5dd68db7c39f98c12b1",
+              "name": "Matthew",
+              "track_id": "single",
+              "image_path": "generated/wardrobe-f652577c671aafaadf2a3e47-4de460185054.jpg",
+              "sha256": "2bcd2286acf02f03318d2ca1a7970787e563867dc075deab8341c8a34e020ca6"
+            }
           }
         }
       },
@@ -2156,7 +2164,7 @@
     ],
     "duo_generation_status": "enabled"
   },
-  "updated_at": "2026-12-03T02:54:44.311552Z",
+  "updated_at": "2026-12-03T02:55:01.252361Z",
   "source_queue": [
     {
       "id": "source-7712632646970494222",
