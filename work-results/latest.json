@@ -1,9 +1,53 @@
 {
   "schema_version": 3,
-  "run_id": "work-tiktok-20261202T164023193Z-virtual-blocked",
-  "observed_at": "2026-12-02T11:40:23.193-05:00",
-  "status": "blocked",
-  "message": "纽约12月2日本轮仅尝试剩余虚拟偶像主题；线上账本显示K-pop已用2个名额，未继续收录K-pop。TikTok虚拟偶像双人舞搜索加载后出现人工滑块验证，未完成新主片及两位其他作者原片播放核验，因此本轮0条，不提交搜索结果或将真人片改称虚拟偶像。尚未取得可交接的连续6秒双人清晰动作证据，不宣称程序跟踪、白模或生成成功。已有21条候选、首次采集日期与历史由接收程序保留；本轮不占新增视频名额。需用户在原Work云端页面完成验证；本Work未手动启动制作、付费API或TikTok发送。",
-  "videos": [],
-  "action_required": "human_verification"
+  "run_id": "work-tiktok-20261203T024941386Z-hamin-ggun",
+  "observed_at": "2026-12-02T21:49:41.386-05:00",
+  "status": "succeeded",
+  "message": "本轮云端TikTok控制和播放已恢复，未遇人工验证。纽约12月2日K-pop已用2名额，本轮仅新增1条未入库、未制作的虚拟偶像单人手势素材；主片及XLOV、IVE两个不同其他作者的实拍同玩法均已播放比对。主片页面日期11-13，属扩展30天范围；不宣称美区榜单。点赞29.3K换算29300为页面近似取整显示值，非精确计数；播放量未显示，保留null。BGM已点开核对：GGUN — PLAVE，https://www.tiktok.com/music/GGUN-7691640630619768833 。单人后续使用Matthew，尚未生成测试，当前仅交接；不手动派发付费生成或TikTok投递。",
+  "videos": [
+    {
+      "url": "https://www.tiktok.com/@plave_official/video/7707559000979541266",
+      "title": "PLAVE Hamin《GGUN》单人抬掌与猫爪手势",
+      "trend_category": "virtual_idol",
+      "material_group": "male",
+      "kind": "hands",
+      "transformation": "none",
+      "original_watched": true,
+      "motion_summary": "实际播放12秒原片，只有1名可见虚拟角色Hamin，无第二人。固定灰暗背景、腰部以上构图：约4–5秒单手开掌举至头侧并侧倾身体，5–6秒手降至腰际、侧身眨眼，6秒左右一手扫过胸前，约9秒双手举到头侧张指弯曲成猫爪，10–11秒双手收拢至肩胸旁并晃肩。全段保持黑色细条纹西装、白衬衫、黑领带及腰侧搭扣、胸前细链，未见妆容或服装切换。肩、肘和手部主要动作可见，部分外展手势接近或短暂越出画面侧边，腿部未入镜；不是全身舞蹈。仅观察到一套手势组合，播放器循环不计动作重复。",
+      "checks": {
+        "solo": true,
+        "repetitive": false,
+        "fixed_camera": true
+      },
+      "participant_count": 1,
+      "recreation_notes": "适合Matthew单人半身手势复刻：背景和机位稳定，无换人、无片内变装，动作以抬掌、胸前扫手、猫爪和小幅肩部摆动为主。material_group=male表示编辑素材用途：这套西装半身动作可匹配公开素材表中的Matthew男角色，不推断真人性别。按现有云端顺序先GPT看原片服饰，再Seedream保脸换装图，再动作白模，最后Seedance及网站归档；没有片内换装也不跳过服装图。需留足手部边缘空间，腿部动作无证据，白模跟踪和手指还原须由后续流程实测；尚未生成测试。成片不得烧录字幕、文字或水印，英文文案与hashtags另存；TikTok内另行Add sound添加GGUN。",
+      "published_at": null,
+      "published_text": "11-13",
+      "metrics": {
+        "views": null,
+        "likes": 29300,
+        "comments": 381,
+        "shares": 1203
+      },
+      "metric_display": {
+        "views": null,
+        "likes": "29.3K"
+      },
+      "related_videos": [
+        {
+          "url": "https://www.tiktok.com/@xlov_official/video/7712046119974407444",
+          "original_watched": true,
+          "same_pattern": true,
+          "note": "已播放XLOV HYUN的12秒真人单人跟拍（页面1w ago）：约4秒单手开掌抬到头侧并侧看，约9秒双手在脸前伸指、开合形成爪状手势，对应主片抬掌后双手猫爪组合。灰色破洞针织上衣、绿色帘幕，真人近景比主片更紧，手势幅度与指形有差异；不是原作者自跟拍。"
+        },
+        {
+          "url": "https://www.tiktok.com/@ive.official/video/7709093777616637204",
+          "original_watched": true,
+          "same_pattern": true,
+          "note": "已播放IVE GAEUL的12秒真人单人跟拍（页面11-17）：约5秒一侧手掌举至头旁并随身体摆动，约9秒双手抬到脸颊两侧、张指弯曲成猫爪，顺序与主片相符。白色针织上衣、红色帘幕，近景手势集中于脸旁，主片则在肩头两侧展开；与主片和XLOV均为不同创作者。"
+        }
+      ],
+      "music_name": "GGUN - PLAVE"
+    }
+  ]
 }
