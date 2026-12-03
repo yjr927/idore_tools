@@ -2242,6 +2242,24 @@
   ],
   "runs": [
     {
+      "id": "work-tiktok-20261203T140109609Z-login-blocked",
+      "run_id": "work-tiktok-20261203T140109609Z-login-blocked",
+      "payload_sha256": "3cb163e14de9b2f5292c55db85257de7670e0d98683d27f714f2f6b438975b45",
+      "collector": "chatgpt_work",
+      "status": "blocked",
+      "kind": "all",
+      "query": "",
+      "started_at": "2026-12-03T14:01:09.609000+00:00",
+      "finished_at": "2026-12-03T14:01:09.609000+00:00",
+      "observed_at": "2026-12-03T14:01:09.609000+00:00",
+      "found": 0,
+      "added": 0,
+      "message": "纽约12月3日09:01实查云端TikTok，页面显示Log in to TikTok登录窗口，未见人工验证码。当前无法沿用已登录会话，已停止原片与跟拍核验，本轮没有合格新候选，videos为空；需用户在本轮云端页面完成登录。已核对上批原片及run_id已导入，22条已有候选与历史保留；纽约当日尚无已用主题名额，本轮不占候选名额。不以旧素材冒充新观察。本Work未手动启动制作、付费API或TikTok发送。",
+      "ingestion_status": "imported",
+      "video_snapshots": [],
+      "sources": []
+    },
+    {
       "id": "work-tiktok-20261203T024941386Z-hamin-ggun",
       "run_id": "work-tiktok-20261203T024941386Z-hamin-ggun",
       "payload_sha256": "2840e1431032f939dc3c1ba79bc63b55f391bb9022f0ad47ddad8cd7534b70f5",
@@ -4002,7 +4020,7 @@
       ]
     }
   ],
-  "last_attempt_at": "2026-12-03T02:49:41.386000+00:00",
+  "last_attempt_at": "2026-12-03T14:01:09.609000+00:00",
   "last_success_at": "2026-12-03T02:49:41.386000+00:00",
   "work_imports": {
     "work-tiktok-20261112T013104Z-7704859708200389902": "3f8b1c1e965c6bdb4e2aa62d5664177f4b4188cb0e4652526db2730fb82349c7",
@@ -4020,7 +4038,8 @@
     "work-tiktok-20261202T031114Z-duo": "bb36f0f0602efde83102828ffd698a301b14783827e9dcd46a57d5aa88265df4",
     "work-tiktok-20261202T160258Z-solo-duo": "a97bdedb8eb406d4ce9fcd1ba4b1b69ffd95a1ff2daf802368f13ebc16bb6c84",
     "work-tiktok-20261202T164023193Z-virtual-blocked": "e69cc76a5699b3010aad4165aced2d38ad4db44e27d13fdee5fef26bd545694a",
-    "work-tiktok-20261203T024941386Z-hamin-ggun": "2840e1431032f939dc3c1ba79bc63b55f391bb9022f0ad47ddad8cd7534b70f5"
+    "work-tiktok-20261203T024941386Z-hamin-ggun": "2840e1431032f939dc3c1ba79bc63b55f391bb9022f0ad47ddad8cd7534b70f5",
+    "work-tiktok-20261203T140109609Z-login-blocked": "3cb163e14de9b2f5292c55db85257de7670e0d98683d27f714f2f6b438975b45"
   },
   "material_classification_imports": {
     "2026-11-15T22:22:39.724000+00:00": "8cd3e17433a336f4ee0bcc3b43c3920f593ebf1d3c38b5039ecfc571ac1215ed",
