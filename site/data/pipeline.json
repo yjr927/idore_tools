@@ -3248,7 +3248,7 @@
     ],
     "duo_generation_status": "enabled"
   },
-  "updated_at": "2026-12-03T03:07:50.020003Z",
+  "updated_at": "2026-12-03T03:07:51.007286Z",
   "source_queue": [
     {
       "id": "source-7712632646970494222",
@@ -3652,10 +3652,10 @@
       "first_collected_at": "2026-12-03T02:49:41.386000+00:00",
       "last_source_observed_at": "2026-12-03T02:49:41.386000+00:00",
       "created_at": "2026-12-03T02:54:26.758382Z",
-      "updated_at": "2026-12-03T03:07:19.557321Z",
-      "status": "processing",
-      "message": "正在处理这条原片。",
-      "error_code": ""
+      "updated_at": "2026-12-03T03:07:51.007265Z",
+      "status": "needs_attention",
+      "message": "原片各个连续 6 秒片段均未通过身体动作跟踪；换装图已保留，尚未提交视频生成。",
+      "error_code": "solo_no_clear_window"
     }
   ]
 }
