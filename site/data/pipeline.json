@@ -249,8 +249,18 @@
       "wardrobe_state": {
         "analysis": {
           "source_sha256": "0ecfa0fe0986946bf685b0e4433c3228122223ef5f6c85a9b9c7a4465b7739de",
-          "status": "reserved",
-          "reserved_at": "2026-12-03T02:54:40.521286Z"
+          "status": "completed",
+          "reserved_at": "2026-12-03T02:54:40.521286Z",
+          "outfits": [
+            {
+              "character_id": "material-1c7c4c0ab1c82e5b44bd8b6d",
+              "track_id": "single",
+              "complete": true,
+              "clothing_description": "Black pinstriped suit jacket with a structured fit, white dress shirt, slim black tie, and dark matching trousers. The jacket has three side straps with buckles on one side, plus decorative chain accents across the chest and lower front. White shirt cuffs are visible at the sleeves.",
+              "confidence": 0.98
+            }
+          ],
+          "completed_at": "2026-12-03T02:54:43.207050Z"
         },
         "images": {}
       },
@@ -2140,7 +2150,7 @@
     ],
     "duo_generation_status": "enabled"
   },
-  "updated_at": "2026-12-03T02:54:40.521344Z",
+  "updated_at": "2026-12-03T02:54:43.207069Z",
   "source_queue": [
     {
       "id": "source-7712632646970494222",
