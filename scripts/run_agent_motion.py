@@ -466,7 +466,7 @@ def produce(document, catalog, discovery, site, run_id, slot, save, planner=None
         film.update({k: row[k] for k in fields}, generated_at=stamp, timestamp_basis='generation_completed', bytes=len(content))
         film.update({k: copy.deepcopy(row[k]) for k in ('wardrobe_binding', 'wardrobe_binding_sha256',
             'wardrobe_references', 'clay_path', 'clay_reference_url', 'clay_sha256', 'clay_quality',
-            'motion_binding', 'motion_reference_method') if k in row})
+            'motion_binding', 'motion_reference_method', 'motion_source_window', 'motion_quality') if k in row})
         if targeted:
             film.update(source_id=target_source_id, generation_request_id=row['id'], subtitles=False, text_overlay=False)
         if named:

@@ -141,7 +141,8 @@ def safe_child_env():
 def prepare_clay(document, item, scratch, *, original=None):
     from scripts.resolve_tiktok_reference import resolve_tiktok_reference
     from scripts.prepare_motion_source import download_reference
-    from scripts.extract_motion_pose import extract_motion, write_motion
+    from scripts.extract_motion_pose import ExtractionError, write_motion
+    from scripts.solo_motion_windows import select_solo_window
     if not re.fullmatch(r'tiktok-[0-9]{10,25}', item.get('source_id', '')):
         raise PipelineError('invalid_source', '原片编号无效。')
     mark(document, item, 'preparing_motion', 'motion', '正在读取原片并提取身体与手指动作。')
@@ -151,7 +152,34 @@ def prepare_clay(document, item, scratch, *, original=None):
             raise PipelineError('source_mismatch', '读取的原片与任务不一致。')
         original = scratch / 'original.mp4'
         download_reference(resolved.url, original)
-    motion = extract_motion(original, scratch / 'pose-models')
+    source_sha = hashlib.sha256(Path(original).read_bytes()).hexdigest()
+    analyzed_sha = ((item.get('wardrobe_state') or {}).get('analysis') or {}).get('source_sha256')
+    window = item.get('motion_source_window')
+    if ((analyzed_sha and source_sha != analyzed_sha)
+            or (window and (window.get('source_sha256') != source_sha or window.get('duration') != 6))):
+        raise PipelineError('source_mismatch', '本次读取的原片与已保存的服饰分析或动作窗口不一致，未继续生成。')
+    try:
+        motion = select_solo_window(original, scratch / 'pose-models',
+            selected_start=window['start_seconds'] if window else None)
+    except ExtractionError as exc:
+        item['motion_quality'] = exc.quality or {}
+        touch(item)
+        checkpoint(document)
+        messages = {
+            'solo_no_clear_window': '原片各个连续 6 秒片段均未通过身体动作跟踪；换装图已保留，尚未提交视频生成。',
+            'body_tracking_insufficient': '已选片段的身体动作跟踪不足；换装图已保留，尚未提交视频生成。',
+            'source_video_too_short': '原片不足所需的连续 6 秒，尚未提交视频生成。',
+        }
+        if exc.reason in messages:
+            raise PipelineError(exc.reason, messages[exc.reason]) from None
+        raise
+    quality = motion['quality']
+    item['motion_quality'] = quality
+    item['motion_source_window'] = {'source_sha256': source_sha, 'duration': 6,
+        'start_seconds': quality.get('source_start_seconds', 0),
+        'source_start_frame': quality.get('source_start_frame', 0)}
+    touch(item)
+    checkpoint(document)  # Fix the successful measured window before rendering it.
     pose = scratch / 'motion.json'
     write_motion(pose, motion)
     mark(document, item, 'rendering_clay', 'clay', '正在把提取的动作渲染为无脸白模。')
@@ -169,7 +197,9 @@ def prepare_clay(document, item, scratch, *, original=None):
     item.update(clay_path='generated/' + destination.name,
                 clay_sha256=hashlib.sha256(source.read_bytes()).hexdigest(),
                 clay_quality={'hand_missing_warning': motion['quality'].get('hand_missing_warning', False),
-                              'source_pixels_used': False, 'duration': 6})
+                              'source_pixels_used': False, 'duration': 6,
+                              'source_start_seconds': item['motion_source_window']['start_seconds'],
+                              'source_start_frame': item['motion_source_window']['source_start_frame']})
     sha = checkpoint(document)
     if not re.fullmatch(r'[a-f0-9]{40}', sha):
         raise PipelineError('clay_not_published', '白模尚未保存到云端，未提交视频生成。')

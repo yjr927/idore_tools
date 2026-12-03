@@ -26,6 +26,7 @@ KNOWN_FAILURES = {
     'video_preflight_failed', 'video_failed', 'styles_failed', 'missing_style_configuration',
     'clay_integrity_failed', 'media_integrity_failed', 'invalid_video', 'source_mismatch',
     'duo_source_required', 'stale_plan', 'plan_outdated', 'motion_attempt_finalized', 'planner_contract_mismatch',
+    'solo_no_clear_window',
 } | WARDROBE_FAILURES | (UNCERTAIN - {'cloud_step_failed', 'checkpoint_unconfirmed'})
 SNAPSHOT_FIELDS = ('id', 'url', 'title', 'source_kind', 'original_watched', 'participant_count',
     'checks', 'kind', 'motion_summary', 'recreation_notes', 'related_videos', 'material_group',

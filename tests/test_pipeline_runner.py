@@ -203,6 +203,72 @@ class PipelineRunnerTests(unittest.TestCase):
             self.assertNotIn('submission_reserved', item)
             service.assert_not_called()
 
+    def test_motion_recovery_rejects_changed_source_before_window_search(self):
+        item = self.item()
+        item['wardrobe_state'] = {'analysis': {'source_sha256': 'a' * 64}}
+        original = Path(self.tmp.name) / 'original.mp4'
+        original.write_bytes(b'changed original bytes')
+        with patch('scripts.solo_motion_windows.select_solo_window') as search, \
+                patch.object(runner, 'shell') as shell, patch('video_service.VideoService') as service:
+            with self.assertRaises(PipelineError) as caught:
+                runner.prepare_clay(self.document(item), item, Path(self.tmp.name), original=original)
+        self.assertEqual(caught.exception.code, 'source_mismatch')
+        search.assert_not_called()
+        shell.assert_not_called()
+        service.assert_not_called()
+
+    def test_motion_window_failure_keeps_diagnostics_and_saved_outfit(self):
+        from scripts.extract_motion_pose import ExtractionError
+        item = self.item()
+        refs = [{'character_id': 'kai', 'sha256': 'b' * 64}]
+        item.update(wardrobe_references=copy.deepcopy(refs), wardrobe_reserved_at='paid-once')
+        original = Path(self.tmp.name) / 'original.mp4'
+        original.write_bytes(b'original bytes')
+        quality = {'windows': [{'start_seconds': 0, 'reason': 'body_tracking_insufficient',
+            'quality': {'body': {'left_wrist': {'coverage': 0.4}}}}]}
+        with patch('scripts.solo_motion_windows.select_solo_window',
+                   side_effect=ExtractionError('solo_no_clear_window', quality)), \
+                patch.object(runner, 'shell') as shell, patch('video_service.VideoService') as service:
+            with self.assertRaises(PipelineError) as caught:
+                runner.prepare_clay(self.document(item), item, Path(self.tmp.name), original=original)
+        self.assertEqual(caught.exception.code, 'solo_no_clear_window')
+        saved = json.loads(self.state.read_text())['items'][0]
+        self.assertEqual(saved['motion_quality'], quality)
+        self.assertEqual(saved['wardrobe_references'], refs)
+        self.assertEqual(saved['wardrobe_reserved_at'], 'paid-once')
+        self.assertNotIn('submission_reserved', saved)
+        shell.assert_not_called()
+        service.assert_not_called()
+
+    def test_selected_motion_window_is_fixed_before_render_and_reused(self):
+        item = self.item()
+        item.pop('clay_reference_url')
+        original = Path(self.tmp.name) / 'original.mp4'
+        original.write_bytes(b'same original bytes')
+        digest = hashlib.sha256(original.read_bytes()).hexdigest()
+        item['wardrobe_state'] = {'analysis': {'source_sha256': digest}}
+        selected = {'source_sha256': digest, 'start_seconds': 3, 'source_start_frame': 90, 'duration': 6}
+        motion = {'quality': {'source_start_seconds': 3, 'source_start_frame': 90}, 'frames': []}
+        def render(args, **kwargs):
+            self.assertEqual(json.loads(self.state.read_text())['items'][0]['motion_source_window'], selected)
+            if 'scripts/package_clay_preview.py' in args:
+                packed = Path(self.tmp.name) / 'clay'
+                packed.mkdir(exist_ok=True)
+                (packed / 'clay-bizzyboom.mp4').write_bytes(b'measured clay')
+        real_checkpoint = runner.checkpoint
+        def save(document):
+            real_checkpoint(document)
+            return 'c' * 40
+        with patch('scripts.solo_motion_windows.select_solo_window', return_value=motion) as search, \
+                patch.object(runner, 'shell', side_effect=render), patch.object(runner, 'checkpoint', side_effect=save):
+            document = self.document(item)
+            runner.prepare_clay(document, item, Path(self.tmp.name), original=original)
+            runner.prepare_clay(document, item, Path(self.tmp.name), original=original)
+        self.assertEqual([call.kwargs['selected_start'] for call in search.call_args_list], [None, 3])
+        self.assertEqual(item['motion_source_window'], selected)
+        self.assertEqual(item['clay_quality']['source_start_frame'], 90)
+        self.assertIn('/' + 'c' * 40 + '/site/generated/clay-', item['clay_reference_url'])
+
     def test_material_classification_gates_precede_video_service(self):
         cases = [({'material_group': 'female'}, {}), ({'cast_type': 'group'}, {}),
                  ({'original_watched': False}, {}), ({'transformation': 'unknown'}, {}),

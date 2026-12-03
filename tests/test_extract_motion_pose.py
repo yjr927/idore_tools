@@ -2,6 +2,7 @@ import copy
 from contextlib import redirect_stdout
 import io
 import json
+import math
 from pathlib import Path
 from types import SimpleNamespace
 import tempfile
@@ -32,6 +33,64 @@ def hand(x, y, z=0.0):
 
 
 class MotionExtractionTests(unittest.TestCase):
+    def _cpu_window_fixture(self, *, start_seconds=0, source_fps=30.,
+                            total_source_frames=800, weak_core_until=None, selector=False):
+        """Tokenized decoded frames expose seeking, repetition and lost tails."""
+        statistics = {"captures": [], "samples": [], "timestamps": []}
+        self.window_statistics = statistics
+        class Capture:
+            def __init__(self):
+                self.index, self.released = -1, False
+                statistics["captures"].append(self)
+            def isOpened(self): return True
+            def get(self, key): return source_fps
+            def read(self):
+                if self.index + 1 >= total_source_frames:
+                    return False, None
+                self.index += 1
+                return True, SimpleNamespace(shape=(1024, 576, 3), source_index=self.index)
+            def release(self): self.released = True
+        class Task:
+            def __init__(self, name): self.name = name
+            def __enter__(self): return self
+            def __exit__(self, *args): pass
+            def detect_for_video(self, image, timestamp):
+                if self.name != "body":
+                    return SimpleNamespace(hand_landmarks=[])
+                source_index = image["data"].source_index
+                statistics["samples"].append(source_index)
+                statistics["timestamps"].append(timestamp)
+                landmarks = [point(.5, .9, confidence=.1) for _ in range(33)]
+                for name, value in body().items():
+                    landmarks[motion.BODY_INDICES[name]] = point(*value[:3])
+                if weak_core_until is not None and source_index < weak_core_until:
+                    landmarks[motion.BODY_INDICES["right_elbow"]].visibility = .1
+                return SimpleNamespace(pose_landmarks=[landmarks])
+        class Base:
+            Delegate = SimpleNamespace(CPU="CPU")
+            def __init__(self, **kwargs): pass
+        cv2 = SimpleNamespace(VideoCapture=lambda path: Capture(), CAP_PROP_FPS=1,
+                             COLOR_BGR2RGB=2, cvtColor=lambda frame, code: frame)
+        vision = SimpleNamespace(RunningMode=SimpleNamespace(VIDEO="VIDEO", IMAGE="IMAGE"),
+            PoseLandmarkerOptions=lambda **kw: kw, HandLandmarkerOptions=lambda **kw: kw,
+            PoseLandmarker=SimpleNamespace(create_from_options=lambda options: Task("body")),
+            HandLandmarker=SimpleNamespace(create_from_options=lambda options: Task("hands")))
+        mp = SimpleNamespace(tasks=SimpleNamespace(vision=vision, BaseOptions=Base),
+                             Image=lambda **kw: kw, ImageFormat=SimpleNamespace(SRGB=1))
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "private-source.mp4"
+            source.write_bytes(b"\x00\x00\x00\x20ftyp" + b"x" * 24)
+            model_paths = {name: Path(directory) / name for name in motion.MODEL_URLS}
+            with patch.dict("sys.modules", {"cv2": cv2, "mediapipe": mp}), \
+                    patch.object(motion, "ensure_models", return_value=model_paths), \
+                    patch.object(motion, "recover_crop_hands", side_effect=lambda body, assigned, *rest: assigned):
+                if selector:
+                    from scripts.solo_motion_windows import select_solo_window
+                    result = select_solo_window(source, directory)
+                else:
+                    result = motion.extract_motion(source, directory, start_seconds=start_seconds)
+        return result, statistics
+
     def test_hand_assignment_uses_body_wrists_not_detector_order_and_rejects_ambiguity(self):
         tracked = body()
         result, ambiguous = motion.assign_hands(tracked, [hand(0.7, 0.7, 2), hand(0.3, 0.7, -2)])
@@ -196,6 +255,62 @@ class MotionExtractionTests(unittest.TestCase):
         self.assertEqual(status, 1)
         self.assertEqual(json.loads(output.getvalue()), {"status": "stopped", "reason": "motion_extraction_failed"})
         self.assertNotIn("PRIVATE", output.getvalue())
+
+    def test_window_reads_exact_source_frames_and_restarts_detector_clock(self):
+        for start, fps in ((3, 30.), (6, 24.), (.125, 29.97), (3, 60.)):
+            with self.subTest(start=start, fps=fps):
+                result, stats = self._cpu_window_fixture(start_seconds=start, source_fps=fps)
+                first = round(start * fps)
+                expected = [first + round(index / 24 * fps) for index in range(144)]
+                self.assertEqual(stats["samples"], expected)
+                self.assertEqual(stats["timestamps"], [round(index * 1000 / 24) for index in range(144)])
+                self.assertEqual(stats["captures"][0].index,
+                                 max(expected[-1], first + math.ceil(6 * fps - 1e-9) - 1))
+                self.assertTrue(stats["captures"][0].released)
+                self.assertEqual(result["quality"]["source_start_frame"], first)
+                self.assertEqual(result["quality"]["source_start_seconds"], round(first / fps, 6))
+                self.assertEqual(result["quality"]["window_duration_seconds"], 6)
+                self.assertEqual(len(result["frames"]), 144)
+
+    def test_exact_final_six_seconds_pass_but_one_missing_source_frame_fails(self):
+        result, stats = self._cpu_window_fixture(start_seconds=6, total_source_frames=360)
+        self.assertEqual((stats["samples"][0], stats["samples"][-1]), (180, 359))
+        self.assertEqual(result["quality"]["source_end_frame"], 359)
+        with self.assertRaises(motion.ExtractionError) as caught:
+            self._cpu_window_fixture(start_seconds=6, total_source_frames=359)
+        self.assertEqual(caught.exception.reason, "source_video_too_short")
+        self.assertEqual(caught.exception.quality["source_start_frame"], 180)
+        self.assertEqual(caught.exception.quality["source_frame_index"], 358)
+        self.assertTrue(self.window_statistics["captures"][0].released)
+
+    def test_high_fps_tail_is_verified_even_after_all_144_samples_exist(self):
+        with self.assertRaises(motion.ExtractionError) as caught:
+            self._cpu_window_fixture(start_seconds=3, source_fps=60., total_source_frames=539)
+        self.assertEqual(caught.exception.reason, "source_video_too_short")
+        self.assertEqual(caught.exception.quality["sampled_frames"], 144)
+        self.assertEqual(caught.exception.quality["source_frame_index"], 538)
+        self.assertTrue(self.window_statistics["captures"][0].released)
+
+    def test_real_quality_gate_selects_later_continuous_window_without_relaxing_it(self):
+        result, stats = self._cpu_window_fixture(total_source_frames=360, weak_core_until=180, selector=True)
+        self.assertEqual(result["quality"]["source_start_frame"], 180)
+        self.assertEqual(result["quality"]["source_start_seconds"], 6)
+        attempts = result["quality"]["window_search"]
+        self.assertEqual([value["start_seconds"] for value in attempts], [0, 3, 6])
+        self.assertEqual([value["quality"]["body"]["right_elbow"]["coverage"] for value in attempts], [0., .5, 1.])
+        self.assertEqual([value["reason"] for value in attempts[:-1]], ["body_tracking_insufficient"] * 2)
+        self.assertEqual(result["quality"]["minimum_core_coverage"], .75)
+        self.assertEqual(result["quality"]["maximum_core_gap_frames"], 12)
+        self.assertEqual(stats["samples"][-144:], [180 + round(index / 24 * 30) for index in range(144)])
+        self.assertEqual(len(stats["captures"]), 3)
+        self.assertTrue(all(capture.released for capture in stats["captures"]))
+
+    def test_invalid_window_fails_before_input_models_or_decoder_access(self):
+        with patch.object(motion, "ensure_models") as models:
+            for start in (-1, float("nan"), float("inf"), True, "3", 601):
+                with self.subTest(start=start), self.assertRaisesRegex(motion.ExtractionError, "invalid_start_seconds"):
+                    motion.extract_motion("/missing/private.mp4", "/missing/models", start_seconds=start)
+            models.assert_not_called()
 
 
 if __name__ == "__main__":

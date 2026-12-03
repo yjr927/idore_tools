@@ -7,6 +7,8 @@ on:
       - 'scripts/source_generation_queue.py'
       - 'scripts/run_duo_motion.py'
       - 'scripts/duo_motion_windows.py'
+      - 'scripts/solo_motion_windows.py'
+      - 'scripts/extract_motion_pose.py'
       - 'scripts/duo_generation.py'
       - 'scripts/extract_duo_motion_pose.py'
       - 'scripts/render_duo_motion_clay.py'
@@ -91,6 +93,9 @@ jobs:
           python -m unittest discover -s tests -p 'test_duo*.py' -v
           python -m unittest discover -s tests -p 'test_generation_policy.py' -v
           python -m unittest discover -s tests -p 'test_wardrobe_generation.py' -v
+          python -m unittest discover -s tests -p 'test_solo_motion_windows.py' -v
+          python -m unittest discover -s tests -p 'test_extract_motion_pose.py' -v
+          python -m unittest discover -s tests -p 'test_pipeline_runner.py' -v
           node --test tests/agent_worker.test.mjs tests/gallery.test.mjs tests/catalog.test.mjs tests/production.test.mjs
       - name: Produce one film for each collected source
         id: archive

@@ -344,7 +344,11 @@ def finalize_motion(raw_frames, *, source_fps, ambiguous_hand_frames=0, crop_sta
             "height": HEIGHT, "frames": output, "quality": quality}
 
 
-def extract_motion(input_path, model_dir):
+def extract_motion(input_path, model_dir, start_seconds=0):
+    # Decode forward from the actual first frame. Approximate keyframe seeking
+    # can silently move the selected motion or skip its opening gesture.
+    if not _finite(start_seconds) or not 0 <= start_seconds <= 600:
+        raise ExtractionError("invalid_start_seconds")
     input_path = Path(input_path)
     if not input_path.is_file() or not 28 <= input_path.stat().st_size <= 200_000_000:
         raise ExtractionError("invalid_local_input")
@@ -358,12 +362,15 @@ def extract_motion(input_path, model_dir):
         raise ExtractionError("required_cpu_dependencies_missing") from None
     models = ensure_models(model_dir)
     capture = cv2.VideoCapture(str(input_path))
+    source_fps, start_frame, index = None, None, None
+    source_index, frame, raw_frames = -1, None, []
     try:
         if not capture.isOpened():
             raise ExtractionError("local_video_decode_failed")
         source_fps = capture.get(cv2.CAP_PROP_FPS)
         if not _finite(source_fps) or not 1 <= source_fps <= 240:
             raise ExtractionError("unsupported_source_fps")
+        start_frame = round(start_seconds * source_fps)
         vision = mp.tasks.vision
         base = mp.tasks.BaseOptions
         pose_options = vision.PoseLandmarkerOptions(base_options=base(
@@ -386,11 +393,10 @@ def extract_motion(input_path, model_dir):
             "ambiguous_results": {"left": 0, "right": 0},
             "detector": "independent IMAGE mode; thresholds unchanged at 0.5",
             "resized_crop_pixels": 640}
-        raw_frames, ambiguous = [], 0
-        source_index, frame = -1, None
+        ambiguous = 0
         with vision.PoseLandmarker.create_from_options(pose_options) as pose, vision.HandLandmarker.create_from_options(hand_options) as hands, vision.HandLandmarker.create_from_options(crop_options) as crop_hands:
             for index in range(FRAME_COUNT):
-                wanted = round(index / FPS * source_fps)
+                wanted = start_frame + round(index / FPS * source_fps)
                 while source_index < wanted:
                     success, frame = capture.read()
                     if not success:
@@ -413,8 +419,30 @@ def extract_motion(input_path, model_dir):
                 ambiguous += int(unsure)
                 assigned = recover_crop_hands(body, assigned, rgb, crop_hands, cv2, mp, crop_statistics)
                 raw_frames.append({"body": body, "hands": assigned})
-        return finalize_motion(raw_frames, source_fps=source_fps, ambiguous_hand_frames=ambiguous,
-                               crop_statistics=crop_statistics)
+        # At high source frame rates the final 24-fps sample precedes the end
+        # of the six-second interval. Verify its remaining source frames too;
+        # a truncated clip must not be padded into a complete window.
+        last_required = start_frame + math.ceil(DURATION * source_fps - 1e-9) - 1
+        while source_index < last_required:
+            success, _ = capture.read()
+            if not success:
+                raise ExtractionError("source_video_too_short")
+            source_index += 1
+        result = finalize_motion(raw_frames, source_fps=source_fps, ambiguous_hand_frames=ambiguous,
+                                 crop_statistics=crop_statistics)
+        result["quality"].update(requested_start_seconds=float(start_seconds),
+            source_start_seconds=round(start_frame / source_fps, 6), source_start_frame=start_frame,
+            source_end_frame=source_index, window_duration_seconds=DURATION)
+        return result
+    except ExtractionError as exc:
+        quality = dict(exc.quality) if isinstance(exc.quality, dict) else {}
+        quality.update(requested_start_seconds=float(start_seconds), window_duration_seconds=DURATION,
+                       frame_index=index, source_frame_index=source_index, sampled_frames=len(raw_frames))
+        if start_frame is not None:
+            quality.update(source_start_frame=start_frame, source_fps=float(source_fps),
+                           source_start_seconds=round(start_frame / source_fps, 6))
+        exc.quality = quality
+        raise
     finally:
         capture.release()
 
@@ -447,10 +475,11 @@ def main(argv=None):
         parser.add_argument("--input", required=True)
         parser.add_argument("--output", required=True)
         parser.add_argument("--model-dir", required=True)
+        parser.add_argument("--start-seconds", type=float, default=0)
         arguments = parser.parse_args(argv)
         if Path(arguments.input).resolve() == Path(arguments.output).resolve():
             raise ExtractionError("input_output_must_differ")
-        motion = extract_motion(arguments.input, arguments.model_dir)
+        motion = extract_motion(arguments.input, arguments.model_dir, start_seconds=arguments.start_seconds)
         write_motion(arguments.output, motion)
         print(json.dumps({"status": "completed", "frames": FRAME_COUNT, "fps": FPS,
                           "duration": DURATION, "quality": motion["quality"]}, ensure_ascii=False))
