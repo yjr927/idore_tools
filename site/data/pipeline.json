@@ -14,10 +14,10 @@
       "approval": {
         "status": "pending"
       },
-      "status": "plan_ready",
-      "stage": "planning",
+      "status": "analyzing_wardrobe",
+      "stage": "wardrobe",
       "error_code": "",
-      "message": "OpenAI 分镜、素材及文案已保存。",
+      "message": "正在核对原片服装和角色身份参考。",
       "source_url": "https://www.tiktok.com/@plave_official/video/7707559000979541266",
       "source_title": "PLAVE Hamin《GGUN》单人抬掌与猫爪手势",
       "source_snapshot": {
@@ -109,8 +109,8 @@
           "likes": "29.3K"
         }
       },
-      "updated_at": "2026-12-03T02:54:34.591500Z",
-      "revision": "675c43717a948312e22431cb38d4a745db73e7e20b0a87d8bdca52c42021c229",
+      "updated_at": "2026-12-03T02:54:35.659516Z",
+      "revision": "22e463732ea1f7106f00926dce8e3ec3792cb66a1b3aaa3f57fefba3a41f9c75",
       "source_scan_count": 1,
       "eligible_trend_count": 1,
       "plan_reserved_at": "2026-12-03T02:54:31.294376Z",
@@ -217,7 +217,18 @@
           "#sideglance",
           "#handmove"
         ]
-      }
+      },
+      "motion_binding": [
+        "tiktok-7707559000979541266",
+        "https://www.tiktok.com/@plave_official/video/7707559000979541266",
+        "material-1c7c4c0ab1c82e5b44bd8b6d",
+        "548abd02a742d94571702a9573179eacd83b2f220f84f5dd68db7c39f98c12b1"
+      ],
+      "character_image": "https://raw.githubusercontent.com/yjr927/idore_tools/d5045edb45a86ad43e42b22687a57e4d543de929/material-archive/2026-11-30/Matthew/%E5%9B%BE%E7%89%87/117_%E5%85%A8%E8%BA%AB%E7%AB%8B%E7%BB%98_0000_040c5dd0-5917-4ece-a2e6-881d186f726f.png",
+      "original_watched": true,
+      "kind": "hands",
+      "transformation": "none",
+      "motion_summary": "实际播放12秒原片，只有1名可见虚拟角色Hamin，无第二人。固定灰暗背景、腰部以上构图：约4–5秒单手开掌举至头侧并侧倾身体，5–6秒手降至腰际、侧身眨眼，6秒左右一手扫过胸前，约9秒双手举到头侧张指弯曲成猫爪，10–11秒双手收拢至肩胸旁并晃肩。全段保持黑色细条纹西装、白衬衫、黑领带及腰侧搭扣、胸前细链，未见妆容或服装切换。肩、肘和手部主要动作可见，部分外展手势接近或短暂越出画面侧边，腿部未入镜；不是全身舞蹈。仅观察到一套手势组合，播放器循环不计动作重复。"
     },
     {
       "id": "agent-source-7708009813573209351",
@@ -2103,7 +2114,7 @@
     ],
     "duo_generation_status": "enabled"
   },
-  "updated_at": "2026-12-03T02:54:34.591593Z",
+  "updated_at": "2026-12-03T02:54:35.659568Z",
   "source_queue": [
     {
       "id": "source-7712632646970494222",
