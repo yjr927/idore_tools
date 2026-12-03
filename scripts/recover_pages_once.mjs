@@ -40,7 +40,7 @@ export async function recoverPagesOnce(options, deps = {}) {
   }
   function statusOf(result) {
     const status = result?.status;
-    if (status !== 'deployment_in_progress' && !TERMINAL.has(status)) {
+    if (status !== '' && status !== 'deployment_in_progress' && !TERMINAL.has(status)) {
       const label = typeof status === 'string' && /^[a-z_]{1,80}$/.test(status) ? status : 'unavailable';
       const keys = result && typeof result === 'object' ? Object.keys(result).filter(key => /^[a-z_]{1,50}$/.test(key)).slice(0,20) : [];
       log('Deployment response shape: ' + JSON.stringify({keys, status_type: typeof status,
@@ -48,7 +48,7 @@ export async function recoverPagesOnce(options, deps = {}) {
         nested_keys: status && typeof status === 'object' ? Object.keys(status).filter(key => /^[a-z_]{1,50}$/.test(key)).slice(0,10) : []}));
       throw new Error(`Unrecognized Pages deployment state (${label}); no further action is permitted.`);
     }
-    log(`Known incident deployment status: ${status}.`);
+    log(`Known incident deployment status: ${status || 'empty legacy status'}.`);
     return status;
   }
 
@@ -56,7 +56,8 @@ export async function recoverPagesOnce(options, deps = {}) {
   let status = statusOf(await request(STATUS_PATH));
   if (TERMINAL.has(status)) return { status, cancelled: false };
   const run = await request(`/actions/runs/${SOURCE_RUN}`);
-  if (run?.id !== SOURCE_RUN || run.status !== 'completed' || run.conclusion !== 'cancelled') {
+  if (run?.id !== SOURCE_RUN || run.head_sha !== DEPLOYMENT || run.workflow_id !== 415329261
+      || run.status !== 'completed' || run.conclusion !== 'cancelled') {
     throw new Error('The incident workflow is not confirmed cancelled; deployment was not cancelled.');
   }
   // Exactly one cancellation attempt, only for the fixed deployment that this incident created.

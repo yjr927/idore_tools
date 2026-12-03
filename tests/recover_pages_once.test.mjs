@@ -5,7 +5,8 @@ import { recoverPagesOnce } from '../scripts/recover_pages_once.mjs';
 
 const options = { repository: 'yjr927/idore_tools', ref: 'refs/heads/main', token: 'never-log-secret' };
 const target = 'https://api.github.com/repos/yjr927/idore_tools/pages/deployments/bcd571ac231d147f29487bd36eeb75cf28c07323';
-const run = { id: 46996233480, status: 'completed', conclusion: 'cancelled' };
+const run = { id: 46996233480, status: 'completed', conclusion: 'cancelled',
+  head_sha:'bcd571ac231d147f29487bd36eeb75cf28c07323', workflow_id:415329261 };
 const progress = { body: { status: 'deployment_in_progress' } };
 function fixture(responses, repeatProgress = false) {
   const calls = [], logs = [];
@@ -41,6 +42,18 @@ test('already terminal incident is safe to rerun and never cancels anything', as
     assert.deepEqual(await recoverPagesOnce(options, f.deps), { status, cancelled: false });
     assert.equal(f.calls.length, 1);
     assert.equal(f.calls[0].method, 'GET');
+  }
+});
+
+test('the observed empty legacy status requires exact cancelled workflow ownership and is never success', async () => {
+  const empty = {body:{status:''}};
+  const f = fixture([empty,{body:run},{http:204},empty,{body:{status:'deployment_cancelled'}}]);
+  assert.deepEqual(await recoverPagesOnce(options,f.deps),{status:'deployment_cancelled',cancelled:true});
+  assert.equal(f.calls.filter(c=>c.method==='POST').length,1);
+  for (const patch of [{head_sha:'f'.repeat(40)},{workflow_id:1}]) {
+    const denied=fixture([empty,{body:{...run,...patch}}]);
+    await assert.rejects(recoverPagesOnce(options,denied.deps),/not confirmed cancelled/);
+    assert.ok(denied.calls.every(c=>c.method==='GET'));
   }
 });
 
