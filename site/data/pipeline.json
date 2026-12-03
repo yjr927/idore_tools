@@ -17,7 +17,7 @@
       "status": "analyzing_wardrobe",
       "stage": "wardrobe",
       "error_code": "",
-      "message": "正在核对原片服装和角色身份参考。",
+      "message": "正在从原片抽帧辨认每位表演者的服装，不复制原人物外貌。",
       "source_url": "https://www.tiktok.com/@plave_official/video/7707559000979541266",
       "source_title": "PLAVE Hamin《GGUN》单人抬掌与猫爪手势",
       "source_snapshot": {
@@ -109,7 +109,7 @@
           "likes": "29.3K"
         }
       },
-      "updated_at": "2026-12-03T02:54:35.659516Z",
+      "updated_at": "2026-12-03T02:54:40.521305Z",
       "revision": "22e463732ea1f7106f00926dce8e3ec3792cb66a1b3aaa3f57fefba3a41f9c75",
       "source_scan_count": 1,
       "eligible_trend_count": 1,
@@ -228,7 +228,33 @@
       "original_watched": true,
       "kind": "hands",
       "transformation": "none",
-      "motion_summary": "实际播放12秒原片，只有1名可见虚拟角色Hamin，无第二人。固定灰暗背景、腰部以上构图：约4–5秒单手开掌举至头侧并侧倾身体，5–6秒手降至腰际、侧身眨眼，6秒左右一手扫过胸前，约9秒双手举到头侧张指弯曲成猫爪，10–11秒双手收拢至肩胸旁并晃肩。全段保持黑色细条纹西装、白衬衫、黑领带及腰侧搭扣、胸前细链，未见妆容或服装切换。肩、肘和手部主要动作可见，部分外展手势接近或短暂越出画面侧边，腿部未入镜；不是全身舞蹈。仅观察到一套手势组合，播放器循环不计动作重复。"
+      "motion_summary": "实际播放12秒原片，只有1名可见虚拟角色Hamin，无第二人。固定灰暗背景、腰部以上构图：约4–5秒单手开掌举至头侧并侧倾身体，5–6秒手降至腰际、侧身眨眼，6秒左右一手扫过胸前，约9秒双手举到头侧张指弯曲成猫爪，10–11秒双手收拢至肩胸旁并晃肩。全段保持黑色细条纹西装、白衬衫、黑领带及腰侧搭扣、胸前细链，未见妆容或服装切换。肩、肘和手部主要动作可见，部分外展手势接近或短暂越出画面侧边，腿部未入镜；不是全身舞蹈。仅观察到一套手势组合，播放器循环不计动作重复。",
+      "wardrobe_binding": {
+        "schema_version": 1,
+        "source_id": "tiktok-7707559000979541266",
+        "source_url": "https://www.tiktok.com/@plave_official/video/7707559000979541266",
+        "cast": [
+          {
+            "character_id": "material-1c7c4c0ab1c82e5b44bd8b6d",
+            "original_sha256": "548abd02a742d94571702a9573179eacd83b2f220f84f5dd68db7c39f98c12b1",
+            "original_image_url": "https://raw.githubusercontent.com/yjr927/idore_tools/d5045edb45a86ad43e42b22687a57e4d543de929/material-archive/2026-11-30/Matthew/%E5%9B%BE%E7%89%87/117_%E5%85%A8%E8%BA%AB%E7%AB%8B%E7%BB%98_0000_040c5dd0-5917-4ece-a2e6-881d186f726f.png",
+            "name": "Matthew",
+            "track_id": "single"
+          }
+        ],
+        "vision_model": "openai/gpt-5.4-mini",
+        "image_model": "bytedance-seed/seedream-4.5"
+      },
+      "wardrobe_binding_sha256": "f652577c671aafaadf2a3e47ed796d2f7b6f315c4ce0e00c0ec6b7a63d0ea405",
+      "wardrobe_state": {
+        "analysis": {
+          "source_sha256": "0ecfa0fe0986946bf685b0e4433c3228122223ef5f6c85a9b9c7a4465b7739de",
+          "status": "reserved",
+          "reserved_at": "2026-12-03T02:54:40.521286Z"
+        },
+        "images": {}
+      },
+      "wardrobe_reserved_at": "2026-12-03T02:54:40.521286Z"
     },
     {
       "id": "agent-source-7708009813573209351",
@@ -2114,7 +2140,7 @@
     ],
     "duo_generation_status": "enabled"
   },
-  "updated_at": "2026-12-03T02:54:35.659568Z",
+  "updated_at": "2026-12-03T02:54:40.521344Z",
   "source_queue": [
     {
       "id": "source-7712632646970494222",
