@@ -20,7 +20,7 @@ const receiptLabels = {
 };
 const queueLabels = {
   waiting_classification: '等待素材分类', waiting_material: '等待可用角色图', queued: '已排队',
-  preparing_motion: '提取动作中', rendering_clay: '渲染动作中', generating_styles: '准备造型中',
+  preparing_motion: '提取动作中', rendering_clay: '渲染动作中', generating_styles: '准备造型中', analyzing_wardrobe: '分析原片服饰', generating_wardrobe: '生成新服装中', wardrobe_ready: '新服装已准备',
   rendering_sequence: '正在剪辑成片', generating_video: '生成影片中', generating_copy: '生成文案中', needs_attention: '制作需要检查',
   plan_ready: '分镜已完成', waiting_trend: '等待达标趋势', waiting_openai: '等待 OpenAI 策划', agent_planning: 'OpenAI 正在选角和写分镜',
   rejected: '已退回制作'

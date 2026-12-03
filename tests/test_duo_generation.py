@@ -6,12 +6,14 @@ import os
 from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import patch, Mock
+from types import SimpleNamespace
 
 from scripts import duo_generation as duo
 from scripts.extract_duo_motion_pose import DuoTracker, finalize_duo_motion
 from scripts.extract_motion_pose import ExtractionError
 from scripts.generation_policy import DEFAULT
+from scripts.duo_motion_windows import MOTION_REVISION
 from scripts.pipeline_state import PipelineError, approve, approved_content
 
 MP4 = b'\x00\x00\x00\x18ftypisom' + b'0' * 100
@@ -19,7 +21,7 @@ PLAN = {'caption': 'Matthew and Lumen have the timing down.', 'hook': 'Two diffe
         'hashtags': ['#Matthew', '#Lumen', '#VirtualIdol', '#DuoDance']}
 
 
-def tracked_motion():
+def tracked_motion(start=6):
     tracker, raw = DuoTracker(), [[], []]
     for i in range(144):
         bodies = []
@@ -33,7 +35,10 @@ def tracked_motion():
             bodies.append(joints)
         for track, body in zip(raw, tracker.step(bodies, i)):
             track.append({'body': body, 'hands': {'left': None, 'right': None}})
-    return finalize_duo_motion(raw, tracker, source_fps=30)
+    motion = finalize_duo_motion(raw, tracker, source_fps=30)
+    motion['quality'].update(source_start_seconds=float(start), source_start_frame=round(start * 30),
+                             window_duration_seconds=6)
+    return motion
 
 
 class DuoGenerationTests(unittest.TestCase):
@@ -73,16 +78,59 @@ class DuoGenerationTests(unittest.TestCase):
                 'original_watched': True, 'same_pattern': True, 'note': 'Same visible choreography.'} for i in (3, 4)]}
         self.document, self.saved = {'items': []}, []
         self.calls = {'clay': 0, 'plan': 0, 'submit': 0, 'recover': 0}
+        self.order = []
+        self.wardrobe = patch('scripts.wardrobe_generation.prepare_wardrobe', side_effect=self.prepare_wardrobe).start()
+        self.wardrobe_validation = patch('scripts.wardrobe_generation.validate_wardrobe_references',
+            side_effect=lambda row, cast, **kwargs: row['wardrobe_references']).start()
+
+    def prepare_wardrobe(self, document, row, source, cast, scratch, save, **kwargs):
+        if row.get('wardrobe_references'):
+            return row['wardrobe_references']
+        self.order.append('wardrobe')
+        row['wardrobe_reserved_at'] = 'fixture-paid-once'
+        row['wardrobe_binding'] = {'source_id': source['id'], 'original_ids': [c['id'] for c in cast]}
+        row['wardrobe_binding_sha256'] = 'c' * 64
+        refs = []
+        for i, character in enumerate(cast):
+            path = 'generated/wardrobe-' + character['name'].lower() + '.png'
+            content = b'\x89PNG\r\n\x1a\n' + (character['name'] + ' new clothes').encode() * 3
+            (self.site / path).write_bytes(content)
+            refs.append({'character_id': character['id'], 'name': character['name'],
+                'original_sha256': character['sha256'], 'image_path': path,
+                'pinned_image_url': 'https://raw.githubusercontent.com/yjr927/idore_tools/' + 'b' * 40 + '/site/' + path,
+                'sha256': hashlib.sha256(content).hexdigest(), 'track_id': ['left_start', 'right_start'][i]})
+        row['wardrobe_references'] = refs
+        save(document)
+        return refs
+
+    def prepare_window(self, document, row, source, scratch, save):
+        self.order.append('window')
+        path = scratch / 'private-original.mp4'
+        path.write_bytes(MP4 + b'original')
+        window = {'source_sha256': hashlib.sha256(path.read_bytes()).hexdigest(), 'start_seconds': 6.0, 'duration': 6}
+        row.setdefault('wardrobe_source_window', window)
+        self.assertEqual(row['wardrobe_source_window'], window)
+        save(document)
+        return {'original': path, 'motion': tracked_motion(), 'window': window}
+
+    def legacy_motion_failure(self, reason):
+        row = {'id': 'duo-2026-12-02-morning', 'sequence_slot': '2026-12-02-morning',
+            'source_id': self.source['id'], 'source_snapshot': copy.deepcopy(self.source),
+            'generation_method': duo.METHOD, 'status': 'needs_attention', 'stage': 'motion',
+            'error_code': reason, 'motion_revision': MOTION_REVISION}
+        self.document['items'] = [row]
+        return row
 
     def save(self, document):
         self.saved.append(copy.deepcopy(document))
         return 'b' * 40
 
-    def prepare(self, source, scratch):
+    def prepare(self, source, scratch, *, cache):
         self.calls['clay'] += 1
+        self.order.append('clay')
         path = scratch / 'clay.mp4'
         path.write_bytes(MP4)
-        return path, tracked_motion()
+        return path, copy.deepcopy(cache['motion'])
 
     def plan(self, cast, photos, clay, row):
         self.calls['plan'] += 1
@@ -94,6 +142,7 @@ class DuoGenerationTests(unittest.TestCase):
 
     def render(self, document, row, cast, scratch, save):
         self.calls['recover' if row.get('remote_id') else 'submit'] += 1
+        self.order.append('recover' if row.get('remote_id') else 'video')
         row.update(remote_id='saved-duo-task', submission_reserved=True)
         save(document)
         movie = scratch / 'motion.mp4'
@@ -117,12 +166,12 @@ class DuoGenerationTests(unittest.TestCase):
 
     def produce(self, **kwargs):
         options = {'planner': self.plan, 'motion_preparer': self.prepare, 'video_renderer': self.render,
-                   'editor': self.edit, 'archiver': self.archive}
+                   'editor': self.edit, 'archiver': self.archive, 'window_preparer': self.prepare_window}
         options.update(kwargs)
         return duo.produce_duo(self.document, self.source, self.cast, self.site, '123', self.save,
                                '2026-12-02-morning', **options)
 
-    def test_independent_tracks_publish_before_pay_and_final_is_reviewable(self):
+    def test_wardrobe_precedes_independent_clay_and_video_and_final_is_reviewable(self):
         row = self.produce()
         self.assertEqual(row['id'], 'duo-2026-12-02-morning-7712632646970494222')
         self.assertEqual(row['status'], 'pending_review')
@@ -134,17 +183,21 @@ class DuoGenerationTests(unittest.TestCase):
         self.assertFalse(row['subtitles'])
         self.assertNotIn('delivery', row)
         self.assertEqual(self.calls, {'clay': 1, 'plan': 1, 'submit': 1, 'recover': 0})
+        self.assertEqual(self.order, ['window', 'wardrobe', 'clay', 'video'])
         film = json.loads((self.site / 'data/creations.json').read_text())['items'][0]
         self.assertEqual(film['generation_method'], 'duo_motion')
         self.assertEqual(film['hashtags'], PLAN['hashtags'])
+        for field in ('wardrobe_binding', 'wardrobe_binding_sha256', 'wardrobe_references', 'clay_reference_url', 'wardrobe_source_window'):
+            self.assertEqual(film[field], row[field])
+        self.assertNotIn('wardrobe_state', film)
         approve(row, row['revision'], row['caption'], ' '.join(PLAN['hashtags']), 'owner')
         self.produce()
         self.assertTrue(approved_content(row))
         self.assertEqual(self.calls['submit'], 1)
 
     def test_duplicate_single_track_is_rejected_before_planner_or_video(self):
-        def duplicated(source, scratch):
-            path, data = self.prepare(source, scratch)
+        def duplicated(source, scratch, *, cache):
+            path, data = self.prepare(source, scratch, cache=cache)
             data['tracks'][1]['frames'] = copy.deepcopy(data['tracks'][0]['frames'])
             return path, data
         with self.assertRaises(ValueError):
@@ -153,13 +206,104 @@ class DuoGenerationTests(unittest.TestCase):
         self.assertEqual(self.calls['submit'], 0)
         self.assertNotIn('clay_reference_url', self.document['items'][0])
 
-    def test_new_source_after_finalized_motion_failure_keeps_old_row_and_uses_own_id(self):
-        def failed(*args):
-            raise ExtractionError('duo_no_clear_window', {'windows': []})
+    def test_new_motion_failure_preserves_paid_wardrobe_and_is_not_a_free_retry(self):
+        from scripts.run_duo_motion import motion_failed_before_payment, pending_duo
+        def failed(*args, **kwargs):
+            raise ExtractionError('duo_no_clear_window')
         with self.assertRaises(ExtractionError):
             self.produce(motion_preparer=failed)
-        rejected = self.document['items'][0]
-        rejected['id'] = 'duo-2026-12-02-morning'  # Existing deployed legacy row.
+        row = self.document['items'][0]
+        self.assertTrue(row['wardrobe_reserved_at'])
+        self.assertFalse(motion_failed_before_payment(row))
+        row['motion_revision'] = 'older-revision'
+        self.assertIsNone(pending_duo(self.document))
+        before = copy.deepcopy(row)
+        with self.assertRaises(PipelineError) as caught:
+            self.produce()
+        self.assertEqual(caught.exception.code, 'motion_attempt_finalized')
+        self.assertEqual(row, before)
+        self.assertEqual(self.wardrobe.call_count, 1)
+        self.assertEqual(self.calls['submit'], 0)
+
+    def test_wardrobe_failure_stays_in_wardrobe_stage_and_precedes_clay_or_video(self):
+        def fail(document, row, *args, **kwargs):
+            row.update(stage='wardrobe', wardrobe_reserved_at='reserved')
+            raise PipelineError('wardrobe_submission_uncertain', 'Saved claim without a confirmed result.')
+        self.wardrobe.side_effect = fail
+        with self.assertRaises(PipelineError):
+            self.produce()
+        self.assertEqual(self.document['items'][0]['stage'], 'wardrobe')
+        self.assertEqual(self.calls, {'clay': 0, 'plan': 0, 'submit': 0, 'recover': 0})
+
+    def test_free_window_is_locked_before_wardrobe_and_retry_cannot_reselect_or_change_source_bytes(self):
+        row = {'id': 'window-test', 'source_id': self.source['id']}
+        document = {'items': [row]}
+        raw = MP4 + b'original'
+        def download(url, path):
+            path.write_bytes(raw)
+            return {'verified': True, 'sha256': hashlib.sha256(raw).hexdigest()}
+        with patch('scripts.resolve_tiktok_reference.resolve_tiktok_reference',
+                return_value=SimpleNamespace(video_id=self.source['id'][7:], url='https://example.com/source.mp4')), \
+                patch('scripts.prepare_motion_source.download_reference', side_effect=download), \
+                patch('scripts.duo_motion_windows.select_duo_window', return_value=tracked_motion(6)) as select, \
+                patch('scripts.extract_duo_motion_pose.extract_duo_motion', return_value=tracked_motion(6)) as extract:
+            first = duo.prepare_duo_source_window(document, row, self.source, self.root, self.save)
+            self.assertEqual(row['wardrobe_source_window'], first['window'])
+            self.assertEqual(self.saved[-1]['items'][0]['wardrobe_source_window'], first['window'])
+            self.assertEqual(row['stage'], 'wardrobe')
+            self.assertNotIn('clay_path', row)
+            self.assertNotIn('wardrobe_reserved_at', row)
+            row['wardrobe_reserved_at'] = 'outfits-already-paid'
+            duo.prepare_duo_source_window(document, row, self.source, self.root, self.save)
+            select.assert_called_once()
+            self.assertEqual(extract.call_args.kwargs, {'start_seconds': 6.0})
+            raw += b'changed-source'
+            with self.assertRaises(PipelineError) as caught:
+                duo.prepare_duo_source_window(document, row, self.source, self.root, self.save)
+            self.assertEqual(caught.exception.code, 'clay_integrity_failed')
+            extract.assert_called_once()
+        self.wardrobe.assert_not_called()
+
+    def test_wardrobe_vision_starts_at_exact_selected_pose_frame_and_returns_full_source_hash(self):
+        row = {}
+        cache = self.prepare_window({'items': [row]}, row, self.source, self.root, self.save)
+        jpeg = b'\xff\xd8\xfffirst-window-frame\xff\xd9'
+        with patch.object(duo.subprocess, 'run', side_effect=[SimpleNamespace(stdout=b''), SimpleNamespace(stdout=jpeg)]) as process, \
+                patch('scripts.pipeline_copy.extract_frames', return_value=['near-start', 'two', 'four', 'end']) as frames:
+            result = duo.load_wardrobe_window(self.source, self.root, {}, cache)
+        crop = process.call_args_list[0].args[0]
+        self.assertEqual(crop[crop.index('-vf') + 1], 'trim=start_frame=180,setpts=PTS-STARTPTS')
+        self.assertEqual(crop[crop.index('-t') + 1], '6')
+        self.assertEqual(frames.call_args.args[0], self.root / 'private-wardrobe-window.mp4')
+        import base64
+        self.assertEqual(result['frames'][0], 'data:image/jpeg;base64,' + base64.b64encode(jpeg).decode())
+        self.assertEqual(result['frames'][1:], ['two', 'four', 'end'])
+        self.assertEqual(result['sha256'], cache['window']['source_sha256'])
+
+    def test_clay_cannot_switch_to_a_later_window_after_outfits_were_generated(self):
+        def changed(source, scratch, *, cache):
+            path, motion = self.prepare(source, scratch, cache=cache)
+            motion['quality']['source_start_seconds'] = 15.0
+            return path, motion
+        with self.assertRaises(PipelineError) as caught:
+            self.produce(motion_preparer=changed)
+        self.assertEqual(caught.exception.code, 'clay_integrity_failed')
+        self.assertEqual(self.order, ['window', 'wardrobe', 'clay'])
+        self.assertEqual(self.document['items'][0]['wardrobe_source_window']['start_seconds'], 6.0)
+        self.assertEqual(self.calls['plan'], 0)
+        self.assertEqual(self.calls['submit'], 0)
+
+    def test_free_window_failure_never_starts_wardrobe_or_white_model_rendering(self):
+        def unavailable(document, row, *args):
+            row.update(stage='wardrobe', motion_revision=MOTION_REVISION)
+            raise ExtractionError('duo_no_clear_window')
+        with self.assertRaises(ExtractionError):
+            self.produce(window_preparer=unavailable)
+        self.wardrobe.assert_not_called()
+        self.assertEqual(self.calls, {'clay': 0, 'plan': 0, 'submit': 0, 'recover': 0})
+
+    def test_new_source_after_legacy_unpaid_motion_failure_keeps_old_row_and_uses_own_id(self):
+        rejected = self.legacy_motion_failure('duo_no_clear_window')
         original = copy.deepcopy(rejected)
         self.source = dict(self.source, id='tiktok-7712632646970494229',
             url='https://www.tiktok.com/@original/video/7712632646970494229')
@@ -180,10 +324,9 @@ class DuoGenerationTests(unittest.TestCase):
         self.assertEqual(self.document, before)
 
     def test_same_source_finalized_motion_attempt_is_not_restarted_or_moved_to_a_new_slot(self):
-        def failed(*args):
+        def failed(*args, **kwargs):
             raise ExtractionError('duo_performer_tracking_lost')
-        with self.assertRaises(ExtractionError):
-            self.produce(motion_preparer=failed)
+        self.legacy_motion_failure('duo_performer_tracking_lost')
         before = copy.deepcopy(self.document)
         with self.assertRaises(PipelineError) as caught:
             self.produce()
@@ -208,6 +351,7 @@ class DuoGenerationTests(unittest.TestCase):
             'status': 'needs_attention', 'stage': 'motion', 'error_code': 'duo_no_clear_window'}
         for change in ({'error_code': 'duo_failed'}, {'plan_reserved_at': 'reserved'},
                        {'agent_plan': PLAN}, {'submission_reserved': True}, {'remote_id': 'paid-task'},
+                       {'wardrobe_reserved_at': 'paid-clothes'},
                        {'generation_method': 'agent_motion', 'plan_reserved_at': 'reserved'}):
             with self.subTest(change=change):
                 self.document = {'items': [dict(old, **change)]}
@@ -404,6 +548,8 @@ class DuoGenerationTests(unittest.TestCase):
         self.assertEqual(result['status'], 'pending_review')
         self.assertEqual(result['peer_count'], 2)
         self.assertEqual(self.calls, {'clay': 1, 'plan': 1, 'submit': 1, 'recover': 1})
+        self.assertEqual(self.wardrobe.call_count, 1)
+        self.assertEqual(self.order, ['window', 'wardrobe', 'clay', 'video', 'recover'])
 
     def test_saved_clay_hash_mismatch_and_changed_reference_block_remote_recovery(self):
         def fail(*args):
@@ -422,6 +568,7 @@ class DuoGenerationTests(unittest.TestCase):
         row = {'id': 'duo-test', 'model': 'bytedance/seedance-2.5',
                'clay_reference_url': 'https://example.com/verified-clay.mp4'}
         document = {'items': [row]}
+        self.prepare_wardrobe(document, row, self.source, self.cast, self.root, self.save)
         requests = []
         class Transport:
             paid_posts = 0
@@ -442,7 +589,9 @@ class DuoGenerationTests(unittest.TestCase):
                              service_factory=Service, transport_factory=Transport)
         body = requests[0]
         self.assertEqual([r['type'] for r in body['references']], ['image_url', 'image_url', 'video_url'])
-        self.assertEqual(body['references'][0]['url'], self.cast[0]['image_url'])
+        self.assertEqual([r['url'] for r in body['references'][:2]],
+                         [ref['pinned_image_url'] for ref in row['wardrobe_references']])
+        self.assertNotEqual(body['references'][0]['url'], self.cast[0]['image_url'])
         self.assertIn('left_start', body['prompt'])
         self.assertIn('right_start', body['prompt'])
         self.assertEqual((body['duration'], body['resolution'], body['aspect_ratio'], body['generate_audio']),
@@ -451,6 +600,7 @@ class DuoGenerationTests(unittest.TestCase):
 
     def test_ambiguous_video_reply_blocks_second_service_creation(self):
         row = {'id': 'duo-test', 'model': 'bytedance/seedance-2.5', 'clay_reference_url': 'https://example.com/clay.mp4'}
+        self.prepare_wardrobe({'items': [row]}, row, self.source, self.cast, self.root, self.save)
         created = []
         class Transport:
             paid_posts = 1

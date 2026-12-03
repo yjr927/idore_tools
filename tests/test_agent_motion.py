@@ -153,19 +153,22 @@ class AgentMotionTests(unittest.TestCase):
             image_url=self.photo['image_url'].replace('/a.png', '/b.png'))]
         source = dict(self.source, participant_count=2, checks={'solo': False, 'fixed_camera': True})
         planning, rendering = Mock(), Mock()
-        def reject_motion(*args):
+        def reject_motion(document, row, *args):
+            row.update(stage='wardrobe')
             raise ExtractionError('duo_no_clear_window', {'windows': [{'start_seconds': 0, 'reason': 'body_tracking_insufficient'}]})
         def run_duo(doc, catalog, discovery, site, run, save, clock):
             return duo_generation.produce_duo(doc, source, cast, site, run, save, '2026-12-02-morning',
-                motion_preparer=reject_motion, planner=planning, video_renderer=rendering)
+                window_preparer=reject_motion, planner=planning, video_renderer=rendering)
         persisted = self.site / 'data/pipeline.json'
         def save(doc):
             persisted.write_text(json.dumps(doc))
             return 'b' * 40
         solo = Mock(return_value=1)
-        with patch.object(duo_generation, 'CAST', [(p['character_group'], p['id'], p['sha256']) for p in cast]):
+        with patch.object(duo_generation, 'CAST', [(p['character_group'], p['id'], p['sha256']) for p in cast]), \
+                patch('scripts.wardrobe_generation.prepare_wardrobe') as wardrobe:
             count = editor.produce_day(self.doc, cast, {'videos': [source]}, self.site, '7', save, lambda: at,
                                        duo_producer=run_duo, solo_producer=solo)
+            wardrobe.assert_not_called()
         self.assertEqual(count, 1)
         row = self.doc['items'][0]
         self.assertEqual(row['error_code'], 'duo_no_clear_window')
@@ -502,6 +505,13 @@ class AgentMotionTests(unittest.TestCase):
 
     def test_target_finishes_without_subtitles_pending_review_and_never_generates_twice(self):
         self.renderer.return_value = self.site / 'unused-motion.mp4'
+        def render(document, row, source, character, scratch):
+            row.update(wardrobe_binding={'source_id': source['id']}, wardrobe_binding_sha256='c' * 64,
+                wardrobe_references=[{'character_id': character['id'], 'pinned_image_url': 'https://example.com/prepared.png'}],
+                wardrobe_state={'analysis': {'reserved_at': 'private-ledger'}},
+                clay_path='generated/clay.mp4', clay_sha256='d' * 64)
+            return self.renderer.return_value
+        self.renderer.side_effect = render
         def cut(raw, shots, target):
             target.write_bytes(b'finished independent source film')
         def archive(site, videos, run, repository):
@@ -519,6 +529,9 @@ class AgentMotionTests(unittest.TestCase):
         self.assertEqual(film['source_id'], self.source['id'])
         self.assertEqual(film['generation_request_id'], row['id'])
         self.assertEqual(film['character'], 'Matthew')
+        for field in ('wardrobe_binding', 'wardrobe_binding_sha256', 'wardrobe_references', 'clay_path', 'clay_sha256'):
+            self.assertEqual(film[field], row[field])
+        self.assertNotIn('wardrobe_state', film)
         for item in (row, film):
             self.assertFalse(item['subtitles'])
             self.assertFalse(item['text_overlay'])

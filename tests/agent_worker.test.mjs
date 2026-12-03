@@ -5,7 +5,7 @@ import worker from '../worker/index.mjs';
 const id = '7704859708200389902';
 const image = 'https://raw.githubusercontent.com/yjr927/idore_tools/' + 'a'.repeat(40) + '/site/characters/Elias/Elias%E6%95%B4%E4%BD%93.png';
 function sample() {
-  return {planner_contract_version:3,slot:'2026-11-22-evening', model:'openai/gpt-5.4-mini',
+  return {planner_contract_version:4,slot:'2026-11-22-evening', model:'openai/gpt-5.4-mini',
     trends:[{id:'tiktok-' + id, source_url:'https://www.tiktok.com/@example/video/' + id, title:'Glance back',
       mechanic:'Turns to the camera', notes:'A single cut', material_group:'male',cast_type:'solo',
       metrics:{likes:1000,views:20000}, other_creators:2, observed_at:'2026-11-22T17:02:00Z'}],
@@ -27,7 +27,7 @@ test('compiles a fixed multimodal prompt with pinned images and no model host cr
   assert.equal(res.status,200);
   const payload = await res.json();
   assert.deepEqual(Object.keys(payload).sort(),['messages','model','photo_ids','planner_contract_version','response_format','source_ids']);
-  assert.equal(payload.planner_contract_version,3);
+  assert.equal(payload.planner_contract_version,4);
   assert.deepEqual(payload.source_ids,['tiktok-'+id]);
   assert.deepEqual(payload.photo_ids,['elias']);
   assert.equal(payload.response_format.json_schema.strict,true);
@@ -135,6 +135,7 @@ test('qualified motion instructions use the exact supplied source and exclude co
   assert.deepEqual(payload.response_format.json_schema.schema.properties.decision.enum,['render']);
   const stale={...s};delete stale.planner_contract_version;
   assert.deepEqual(await(await call('request',stale)).json(),{error:'planner_contract_mismatch'});
+  assert.deepEqual(await(await call('request',{...s,planner_contract_version:3})).json(),{error:'planner_contract_mismatch'});
 });
 test('specific incompatibility reasons survive safely without returning URLs or credentials',async()=>{
   const s=sample();
@@ -159,6 +160,13 @@ test('a qualified single suit dance with no transformation is render-only despit
   assert.deepEqual(properties.hold_reason.enum,['']);
   assert.match(compiled.messages[0].content,/Source clothing is observation data/);
   assert.match(compiled.messages[0].content,/only the explicit transformation field/);
+  assert.match(compiled.messages[0].content,/For every new video/);
+  assert.match(compiled.messages[0].content,/derived Seedream wardrobe reference supplies the final clothing/);
+  assert.match(compiled.messages[0].content,/same original photo IDs/);
+  assert.match(compiled.messages[0].content,/only on documented actions and the character name/);
+  assert.match(compiled.messages[0].content,/invent fashion tags such as #CapeStyle/);
+  assert.doesNotMatch(compiled.messages[0].content,/Preserve the approved character photo appearance/);
+  assert.equal(compiled.messages[1].content.at(-1).image_url.url,image);
   assert.equal((await call('accept',{slate:s,response:JSON.stringify(script())})).status,200);
   const observedFailure={decision:'hold',hold_reason_code:'approved_styles_missing',
     hold_reason:'The approved identity photo is styles_ready=false, but this trend requires the documented suit outfit and no transformation support is available in the supplied image set.'};

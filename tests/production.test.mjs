@@ -90,3 +90,17 @@ test('live checkpoints fall back to Pages without replacing newer progress with 
   assert.equal(preserved.updated_at, data.updated_at);
   assert.equal(requested[1], 'https://yjr927.github.io/idore_tools/data/pipeline.json');
 });
+
+
+test('wardrobe checkpoints stay visible and only expose archived local image references', () => {
+  const {api} = harness();
+  const rows = api.productionItems({items:[{...queued, id:queued.production_item_id,
+    status:'generating_wardrobe', wardrobe_references:[
+      {name:'Matthew', image_path:'generated/wardrobe-matthew.png'},
+      {name:'untrusted', image_path:'https://example.com/private.png'}]}]});
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].wardrobe.length, 1);
+  assert.equal(rows[0].wardrobe[0].name, 'Matthew');
+  assert.equal(rows[0].wardrobe[0].image, 'https://yjr927.github.io/idore_tools/generated/wardrobe-matthew.png');
+  assert.equal(rows[0].status, 'generating_wardrobe');
+});

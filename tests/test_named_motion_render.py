@@ -38,13 +38,28 @@ class RenderTests(unittest.TestCase):
         patch.dict('os.environ', {'OPENROUTER_API_KEY': 'local-test-only'}, clear=True).start()
         self.clock = patch.object(runner, 'datetime').start()
         self.clock.now.return_value = datetime(2026, 11, 23, 9, 1, tzinfo=ZoneInfo('America/New_York'))
-        self.original = patch.object(observed_dance, 'official_original',
-                                     side_effect=PreflightStopped('public_page_access_required')).start()
-        self.clay = patch.object(runner, 'prepare_clay').start()
+        self.original = patch.object(observed_dance, 'official_original').start()
+        self.clay = patch.object(runner, 'prepare_clay', side_effect=self.prepare_clay).start()
+        self.wardrobe = patch('scripts.wardrobe_generation.prepare_wardrobe', side_effect=self.prepare_wardrobe).start()
+        patch('scripts.wardrobe_generation.validate_wardrobe_references',
+              side_effect=lambda row, cast, **kwargs: row['wardrobe_references']).start()
         self.video = patch('video_service.VideoService').start().return_value
         self.done = {'id': 'video-' + 'a'*32, 'remote_id': 'vid-existing-job', 'status': 'completed'}
         self.video.submit.return_value = self.done
         self.video.recover.return_value = self.done
+
+    def prepare_wardrobe(self, document, row, source, cast, scratch, save, **kwargs):
+        row.setdefault('wardrobe_references', [{'character_id': cast[0]['id'],
+            'pinned_image_url': 'https://raw.githubusercontent.com/yjr927/idore_tools/' + 'c' * 40
+                + '/site/generated/wardrobe-matthew.png'}])
+        return row['wardrobe_references']
+
+    def prepare_clay(self, document, row, scratch, **kwargs):
+        self.assertIn('wardrobe_references', row)
+        row.update(clay_path='generated/clay-' + row['source_id'][7:] + '.mp4', clay_sha256='d' * 64,
+                   clay_quality={'source_pixels_used': False})
+        row['clay_reference_url'] = 'https://raw.githubusercontent.com/yjr927/idore_tools/' + 'b' * 40 + '/site/' + row['clay_path']
+        return row['clay_reference_url']
 
     def fixture(self, slot):
         entry = NAMED[slot]
@@ -64,45 +79,33 @@ class RenderTests(unittest.TestCase):
     def run_row(self, row, source, char):
         return runner.render_named_motion({'items': [row]}, row, source, char, self.root)
 
-    def test_both_dances_use_distinct_observed_beats_and_only_approved_first_frame(self):
-        for slot,gesture in zip(SLOTS, ('lifting one knee', 'both forearms')):
+    def test_watched_description_cannot_replace_clay_for_a_new_video(self):
+        self.original.side_effect = PreflightStopped('public_page_access_required')
+        for slot in SLOTS:
             row, src, char = self.fixture(slot)
-            def submitted(payload):
-                saved = json.loads(runner.STATE.read_text())['items'][0]
-                self.assertTrue(saved['submission_reserved'])
-                self.assertEqual(saved['motion_reference_method'], 'observed_description')
-                self.assertEqual(saved['motion_reference_reason'], 'public_page_access_required')
-                request = VideoService(self.root / 'check')._request(payload)[2]
-                self.assertEqual(request['frame_images'], [{'type':'image_url','image_url':{'url':char['image_url']},'frame_type':'first_frame'}])
-                self.assertNotIn('input_references', request)
-                self.assertNotIn('aspect_ratio', request)
-                self.assertEqual(request['duration'], 6)
-                self.assertIn(gesture, request['prompt'])
-                self.assertNotIn(src['url'], str(request))
-                return self.done
-            self.video.submit.side_effect = submitted
-            output = self.run_row(row, src, char)
-            self.assertEqual(output.name, self.done['id']+'.mp4')
-            self.assertEqual(row['remote_id'], self.done['remote_id'])
-            self.assertEqual(row['source_transformation'], 'unknown')
+            with self.assertRaises(PipelineError) as caught:
+                self.run_row(row, src, char)
+            self.assertEqual(caught.exception.code, 'clay_reference_required')
+            self.assertNotIn('submission_reserved', row)
+            self.assertNotIn('remote_id', row)
         self.assertEqual(self.original.call_count, 2)
         self.clay.assert_not_called()
+        self.video.submit.assert_not_called()
 
-    def test_pending_work_verification_uses_watched_beats_without_opening_tiktok(self):
+    def test_pending_work_verification_cannot_start_a_new_video_without_clay(self):
         state = self.root.parent / 'work-results/latest.json'
         state.parent.mkdir()
         state.write_text(json.dumps({'status': 'blocked', 'action_required': 'human_verification'}))
         for slot in SLOTS:
             row, source, character = self.fixture(slot)
-            self.run_row(row, source, character)
+            with self.assertRaises(PipelineError) as caught:
+                self.run_row(row, source, character)
+            self.assertEqual(caught.exception.code, 'clay_reference_required')
             self.assertEqual(row['motion_reference_method'], 'observed_description')
             self.assertEqual(row['motion_reference_reason'], 'work_human_verification')
-            payload = self.video.submit.call_args.args[0]
-            self.assertEqual(payload['mode'], 'frames')
-            self.assertEqual(payload['first_frame'], character['image_url'])
-            self.assertIn(observed_dance.BEATS[source['id']][1], payload['prompt'])
         self.original.assert_not_called()
         self.clay.assert_not_called()
+        self.video.submit.assert_not_called()
 
     def test_missing_watched_beats_cannot_start_video_while_verification_is_pending(self):
         state = self.root.parent / 'work-results/latest.json'
@@ -142,25 +145,30 @@ class RenderTests(unittest.TestCase):
         self.assertTrue(row['submission_reserved'])
         self.assertNotIn('video_preflight_paid_posts', row)
 
-    def test_adaptive_seedance_frame_request_is_validated_and_sent_once_without_ratio(self):
+    def test_new_named_video_uses_prepared_wardrobe_and_clay_not_original_first_frame(self):
         row, source, character = self.fixture(SLOTS[0])
         self.run_row(row, source, character)
         inputs = self.video.submit.call_args.args[0]
-        model = {'id': inputs['model'], 'supported_durations': [6], 'supported_resolutions': ['720p'],
-                 'supported_aspect_ratios': ['9:16'], 'supported_frame_images': ['first_frame']}
-        transport = Mock(side_effect=[
-            (200, {}, json.dumps({'data': [model]}).encode()),
-            (202, {}, b'{"id":"remote-123","status":"pending"}'),
-        ])
-        service = VideoService(self.root / 'api', request_fn=transport)
-        job = service.submit(inputs)
-        self.assertEqual(job['aspect_ratio'], 'adaptive')
-        self.assertEqual(job['remote_id'], 'remote-123')
-        methods = [call.args[0].get_method() for call in transport.call_args_list]
-        self.assertEqual(methods, ['GET', 'POST'])
-        submitted = json.loads(transport.call_args_list[-1].args[0].data)
-        self.assertNotIn('aspect_ratio', submitted)
-        self.assertEqual(submitted['resolution'], '720p')
+        self.assertEqual(inputs['mode'], 'references')
+        self.assertEqual(inputs['aspect_ratio'], '9:16')
+        self.assertNotIn('first_frame', inputs)
+        self.assertEqual(inputs['references'], [
+            {'type': 'image_url', 'url': row['wardrobe_references'][0]['pinned_image_url']},
+            {'type': 'video_url', 'url': row['clay_reference_url']}])
+        self.assertNotIn(character['image_url'], str(inputs))
+        self.assertEqual(self.video.submit.call_count, 1)
+
+    def test_old_description_remote_is_recovered_without_new_wardrobe_or_clay(self):
+        row, source, character = self.fixture(SLOTS[0])
+        row.update(remote_id='old-paid-task', submission_reserved=True, model='bytedance/seedance-2.5',
+                   motion_reference_method='observed_description',
+                   motion_binding=[source['id'], source['url'], character['id'], character['sha256']])
+        self.run_row(row, source, character)
+        self.video.recover.assert_called_once_with('old-paid-task', 'bytedance/seedance-2.5')
+        self.video.submit.assert_not_called()
+        self.wardrobe.assert_not_called()
+        self.original.assert_not_called()
+        self.clay.assert_not_called()
 
     def test_original_traced_when_official_video_available(self):
         row, src, char = self.fixture(SLOTS[0])

@@ -32,6 +32,17 @@ class PipelineRunnerTests(unittest.TestCase):
         self.character = {'id': 'kai', 'name': 'KAI', 'character_group':'Matthew', 'material_group': 'male',
                           'cast_type': 'solo', 'enabled': True,
                           'image_url': 'https://example.com/kai.png'}
+        self.wardrobe = patch('scripts.wardrobe_generation.prepare_wardrobe', side_effect=self.prepare_wardrobe).start()
+        self.wardrobe_validation = patch('scripts.wardrobe_generation.validate_wardrobe_references',
+            side_effect=lambda item, cast, **kwargs: item['wardrobe_references']).start()
+
+    def prepare_wardrobe(self, document, item, source, cast, scratch, save, **kwargs):
+        item.setdefault('wardrobe_binding', {'source_id': source['id'], 'character_ids': [c['id'] for c in cast]})
+        item.setdefault('wardrobe_binding_sha256', 'c' * 64)
+        item.setdefault('wardrobe_references', [{'character_id': c['id'], 'original_sha256': c.get('sha256'),
+            'pinned_image_url': 'https://raw.githubusercontent.com/yjr927/idore_tools/' + 'c' * 40
+                + '/site/generated/wardrobe-test.png', 'sha256': 'd' * 64} for c in cast])
+        return item['wardrobe_references']
 
     def item(self):
         item = {'id': 'task-1234567890123456789', 'source_id': 'tiktok-1234567890123456789',
@@ -113,6 +124,8 @@ class PipelineRunnerTests(unittest.TestCase):
             self.assertEqual(persisted['status'], 'generating_video')
             self.assertEqual(body['mode'], 'references')
             self.assertEqual(len(body['references']), 2)
+            self.assertEqual(body['references'][0]['url'], item['wardrobe_references'][0]['pinned_image_url'])
+            self.assertNotEqual(body['references'][0]['url'], self.character['image_url'])
             raise TimeoutError('Do not serialize upstream data.')
         with patch('video_service.VideoService') as service, patch('scripts.run_clay_video_generation.ObservedTransport') as transport:
             transport.return_value.diagnosis = {}
@@ -125,6 +138,70 @@ class PipelineRunnerTests(unittest.TestCase):
             self.assertEqual(caught.exception.code, 'submission_uncertain')
             self.assertEqual(service.return_value.submit.call_count, 1)
             self.assertEqual(service.call_count, 1)
+            self.assertEqual(self.wardrobe.call_count, 1)
+
+    def test_new_solo_prepares_wardrobe_then_clay_then_video_and_old_remote_skips_both(self):
+        item = self.item()
+        item.pop('clay_reference_url')
+        item.update(character_image=self.character['image_url'], transformation='outfit')
+        character = dict(self.character, before_prompt='before', after_prompt='after')
+        order = []
+        def wardrobe(*args, **kwargs):
+            order.append('wardrobe')
+            return self.prepare_wardrobe(*args, **kwargs)
+        def clay(document, row, scratch):
+            self.assertIn('wardrobe_references', row)
+            order.append('clay')
+            row['clay_reference_url'] = 'https://example.com/measured-clay.mp4'
+            return row['clay_reference_url']
+        def submit(body):
+            order.append('video')
+            saved = json.loads(self.state.read_text())['items'][0]
+            self.assertEqual(saved['wardrobe_references'], item['wardrobe_references'])
+            self.assertEqual(body['references'][0]['url'], item['wardrobe_references'][0]['pinned_image_url'])
+            self.assertEqual(body['references'][1]['url'], item['clay_reference_url'])
+            self.assertEqual(len(body['references']), 2)
+            self.assertIn('new clothing', body['prompt'])
+            return {'id': 'local', 'remote_id': 'paid-once', 'status': 'completed'}
+        self.wardrobe.side_effect = wardrobe
+        with patch.object(runner, 'prepare_clay', side_effect=clay) as motion, \
+                patch.object(runner, 'prepare_styles') as old_styles, patch('video_service.VideoService') as service:
+            service.return_value.submit.side_effect = submit
+            service.return_value.recover.return_value = {'id': 'local', 'status': 'completed'}
+            runner.render_motion_file(self.document(item), item, character, Path(self.tmp.name))
+            refs = copy.deepcopy(item['wardrobe_references'])
+            runner.render_motion_file(self.document(item), item, character, Path(self.tmp.name))
+            self.assertEqual(order, ['wardrobe', 'clay', 'video'])
+            service.return_value.recover.assert_called_once_with('paid-once', item['model'])
+            service.return_value.submit.assert_called_once()
+            motion.assert_called_once()
+            old_styles.assert_not_called()
+            self.assertEqual(item['wardrobe_references'], refs)
+            self.assertEqual(item['character_image'], self.character['image_url'])
+
+    def test_missing_or_invalid_wardrobe_stops_before_motion_or_video_service(self):
+        self.wardrobe_validation.side_effect = PipelineError('wardrobe_integrity_failed', 'Invalid saved outfit')
+        with patch.object(runner, 'prepare_clay') as clay, patch('video_service.VideoService') as service:
+            with self.assertRaises(PipelineError) as caught:
+                runner.render_motion_file(self.document(self.item()), self.item(), self.character, Path(self.tmp.name))
+        self.assertEqual(caught.exception.code, 'wardrobe_integrity_failed')
+        clay.assert_not_called()
+        service.assert_not_called()
+
+    def test_saved_solo_wardrobe_is_reused_after_clay_preparation_interrupts(self):
+        item = self.item()
+        item.pop('clay_reference_url')
+        document = self.document(item)
+        with patch.object(runner, 'prepare_clay', side_effect=PipelineError('motion_interrupted', 'Stop before video')) as clay, \
+                patch('video_service.VideoService') as service:
+            for _ in range(2):
+                with self.assertRaises(PipelineError) as caught:
+                    runner.render_motion_file(document, item, self.character, Path(self.tmp.name))
+                self.assertEqual(caught.exception.code, 'motion_interrupted')
+            self.assertEqual(self.wardrobe.call_count, 1)
+            self.assertEqual(clay.call_count, 2)
+            self.assertNotIn('submission_reserved', item)
+            service.assert_not_called()
 
     def test_material_classification_gates_precede_video_service(self):
         cases = [({'material_group': 'female'}, {}), ({'cast_type': 'group'}, {}),

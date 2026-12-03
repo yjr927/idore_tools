@@ -171,6 +171,85 @@ class SourceGenerationQueueTests(unittest.TestCase):
         self.assertEqual(self.document['source_queue'][0]['status'], 'needs_attention')
         self.assertNotIn('remote_id', reserved)
 
+    def test_wardrobe_paid_then_clay_failed_never_restarts_for_reobservation(self):
+        first, second = source(1, 2), source(2)
+        self.discovery['videos'] = [first, second]
+        failed = {'id': 'duo-original', 'source_id': first['id'], 'source_snapshot': copy.deepcopy(first),
+            'generation_method': 'duo_motion', 'sequence_slot': 'old-slot', 'status': 'needs_attention',
+            'stage': 'motion', 'error_code': 'body_tracking_insufficient', 'motion_revision': 'older-revision',
+            'wardrobe_reserved_at': 'already-paid', 'wardrobe_state': {'analysis': {'status': 'completed', 'reserved_at': 'paid'},
+                'images': {'matthew': {'status': 'completed', 'reserved_at': 'paid'},
+                           'lumen': {'status': 'completed', 'reserved_at': 'paid'}}}}
+        self.document['items'].append(failed)
+        before = copy.deepcopy(failed)
+        self.assertTrue(queue.paid_binding(failed))
+        self.assertEqual(self.run_queue(), 1)
+        first['last_seen_at'] = '2026-12-03T22:00:00Z'
+        self.assertEqual(self.run_queue(), 0)
+        self.assertEqual([r[0] for r in self.calls], [second['id']])
+        self.assertEqual(failed, before)
+
+    def test_completed_wardrobe_can_continue_with_original_snapshot_and_nested_paid_ledger(self):
+        original = source(1)
+        row = {'id': 'agent-wardrobe', 'source_id': original['id'], 'source_snapshot': copy.deepcopy(original),
+            'generation_method': 'agent_motion', 'sequence_slot': 'old-slot', 'status': 'wardrobe_ready',
+            'wardrobe_state': {'analysis': {'reserved_at': 'paid', 'status': 'completed'},
+                               'images': {'matthew': {'reserved_at': 'paid', 'status': 'completed'}}},
+            'wardrobe_references': [{'character_id': 'matthew', 'sha256': 'c' * 64}]}
+        self.document['items'].append(row)
+        self.assertTrue(queue.wardrobe_paid(row))
+        # An updated observation cannot replace the source already used for
+        # clothing analysis; a missing current source must also remain resumable.
+        self.discovery['videos'] = [dict(original, title='Later rewritten observation', material_group='female')]
+        def resume(document, catalog, discovery, site, run, slot, save, *, target_source_id, request_id):
+            self.assertEqual(discovery['videos'], [original])
+            self.assertEqual(row['wardrobe_state']['analysis']['reserved_at'], 'paid')
+            self.assertEqual(len(row['wardrobe_references']), 1)
+            return self.solo(document, catalog, discovery, site, run, slot, save,
+                             target_source_id=target_source_id, request_id=request_id)
+        self.assertEqual(self.run_queue(solo_producer=resume), 1)
+        self.assertEqual(self.calls[0][1], 'agent-wardrobe')
+
+    def test_saved_uncertain_wardrobe_is_isolated_without_repeating_it(self):
+        self.discovery['videos'] = [source(1), source(2)]
+        attempts = []
+        def producer(document, catalog, discovery, site, run, slot, save, *, target_source_id, request_id):
+            attempts.append(target_source_id)
+            if target_source_id == source(1)['id']:
+                document['items'].append({'id': request_id, 'source_id': target_source_id, 'generation_method': 'agent_motion',
+                    'sequence_slot': slot, 'status': 'needs_attention', 'stage': 'wardrobe',
+                    'wardrobe_reserved_at': 'paid', 'error_code': 'wardrobe_submission_uncertain'})
+                save(document)
+                raise PipelineError('wardrobe_submission_uncertain', 'Wardrobe reply was lost')
+            return self.solo(document, catalog, discovery, site, run, slot, save,
+                             target_source_id=target_source_id, request_id=request_id)
+        self.assertEqual(self.run_queue(solo_producer=producer), 1)
+        self.assertEqual(self.run_queue(solo_producer=producer), 0)
+        self.assertEqual(attempts, [source(1)['id'], source(2)['id']])
+
+    def test_wardrobe_wrapped_save_failure_still_stops_the_whole_batch(self):
+        self.discovery['videos'] = [source(1), source(2)]
+        attempts, failed_once = [], []
+        def save(document):
+            if document['items'] and not failed_once:
+                failed_once.append(True)
+                raise RuntimeError('GitHub push failed')
+            return self.save(document)
+        def producer(document, catalog, discovery, site, run, slot, checkpoint, *, target_source_id, request_id):
+            attempts.append(target_source_id)
+            row = {'id': request_id, 'source_id': target_source_id, 'generation_method': 'agent_motion',
+                'sequence_slot': slot, 'status': 'analyzing_wardrobe', 'stage': 'wardrobe', 'wardrobe_reserved_at': 'reserved'}
+            document['items'].append(row)
+            try:
+                checkpoint(document)
+            except RuntimeError:
+                row.update(status='needs_attention', error_code='wardrobe_submission_uncertain')
+                checkpoint(document)
+                raise PipelineError('wardrobe_submission_uncertain', 'The inner module classified a lost step')
+        with self.assertRaises(PipelineError):
+            queue.run_source_queue(self.document, self.catalog, self.discovery, self.site, '7', save, solo_producer=producer)
+        self.assertEqual(attempts, [source(1)['id']])
+
     def test_known_saved_failure_does_not_block_next_original(self):
         self.discovery['videos'] = [source(1), source(2)]
         def producer(document, catalog, discovery, site, run, slot, save, *, target_source_id, request_id):

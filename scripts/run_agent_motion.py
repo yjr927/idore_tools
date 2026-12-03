@@ -27,7 +27,7 @@ NEW_YORK = ZoneInfo('America/New_York')
 DAILY_SLOTS = ((9, 'morning'), (14, 'afternoon'), (18, 'evening'))
 DAILY_METHODS = {METHOD, 'original_character_edit', NAMED_METHOD, 'duo_motion'}
 ACTIVE_STAGES = {'agent_planning', 'plan_ready', 'preparing_motion', 'rendering_clay', 'generating_styles',
-                 'generating_video', 'rendering_sequence'}
+                 'analyzing_wardrobe', 'generating_wardrobe', 'wardrobe_ready', 'generating_video', 'rendering_sequence'}
 
 
 def due_slots(at):
@@ -46,7 +46,7 @@ def current_slot(at):
 
 def next_slot(at, films, rows, attempted=()):
     """Allocate a due slot using completed media, including work resumed from an earlier day."""
-    from scripts.run_duo_motion import motion_failed_before_payment
+    from scripts.run_duo_motion import motion_failed_before_payment, wardrobe_payment_reserved
     local_day = at.astimezone(NEW_YORK).date()
     due = due_slots(at)
     occupied = set(attempted)
@@ -84,7 +84,8 @@ def next_slot(at, films, rows, attempted=()):
         if slot in NAMED and local_day != SCHEDULE_DATE and not row.get('remote_id'):
             continue
         if (row.get('status') == 'needs_attention' and not
-                (row.get('error_code') == 'no_fit' and not row.get('remote_id') and not row.get('submission_reserved'))):
+                (row.get('error_code') == 'no_fit' and not row.get('remote_id') and not row.get('submission_reserved')
+                 and not wardrobe_payment_reserved(row))):
             occupied.add(slot)
         if row.get('status') in ACTIVE_STAGES and slot not in occupied:
             return slot
@@ -463,6 +464,9 @@ def produce(document, catalog, discovery, site, run_id, slot, save, planner=None
                   'planner_provider', 'execution_host', 'trend_id', 'trend_verified', 'source_title', 'source_url', 'source_observed_at', 'source_metrics',
                   'source_metric_display', 'source_peers', 'peer_count', 'hook', 'caption', 'hashtags', 'shots')
         film.update({k: row[k] for k in fields}, generated_at=stamp, timestamp_basis='generation_completed', bytes=len(content))
+        film.update({k: copy.deepcopy(row[k]) for k in ('wardrobe_binding', 'wardrobe_binding_sha256',
+            'wardrobe_references', 'clay_path', 'clay_reference_url', 'clay_sha256', 'clay_quality',
+            'motion_binding', 'motion_reference_method') if k in row})
         if targeted:
             film.update(source_id=target_source_id, generation_request_id=row['id'], subtitles=False, text_overlay=False)
         if named:

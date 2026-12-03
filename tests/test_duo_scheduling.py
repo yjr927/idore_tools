@@ -161,6 +161,22 @@ class DuoSchedulingTests(unittest.TestCase):
         self.assertNotIn('remote_id', rejected)
         self.assertEqual(self.run_duos(), 0)
 
+    def test_wardrobe_paid_claims_never_release_a_slot_or_enable_an_extractor_retry(self):
+        for ledger in ({'wardrobe_reserved_at': 'paid-analysis'},
+                       {'wardrobe_state': {'analysis': {'reserved_at': 'paid-analysis'}}},
+                       {'wardrobe_state': {'images': {'matthew': {'reserved_at': 'paid-image'}}}}):
+            with self.subTest(ledger=ledger):
+                row = self.failed_motion(motion_revision='old-version', **ledger)
+                self.assertFalse(duo.motion_failed_before_payment(row))
+                self.assertTrue(duo.blocks_duo_slot(row))
+                self.assertIsNone(duo.pending_duo({'items': [row]}))
+                no_fit = dict(row, generation_method='agent_motion', error_code='no_fit')
+                self.assertTrue(duo.blocks_duo_slot(no_fit))
+                self.assertEqual(solo.next_slot(self.at, [], [no_fit]), self.slots[1])
+                for status in ('analyzing_wardrobe', 'generating_wardrobe', 'wardrobe_ready'):
+                    active = dict(row, status=status)
+                    self.assertIs(duo.pending_duo({'items': [active]}), active)
+
     def failed_motion(self, **changes):
         return dict({'id': 'duo-' + self.slots[0], 'generation_method': 'duo_motion',
             'sequence_slot': self.slots[0], 'source_id': reference(5)['id'],

@@ -12,6 +12,13 @@ COMMIT = re.compile(r'[a-f0-9]{40}\Z')
 METHODS = {'agent_motion', 'duo_motion', 'character_remake', 'named_reference_motion'}
 UNCERTAIN = {'submission_uncertain', 'styles_uncertain', 'copy_submission_uncertain',
              'planner_accept_unavailable', 'cloud_step_failed', 'checkpoint_unconfirmed'}
+WARDROBE_FAILURES = {
+    'wardrobe_cloud_only', 'wardrobe_missing_key', 'wardrobe_retry_blocked', 'wardrobe_existing_video',
+    'wardrobe_binding_changed', 'wardrobe_material_required', 'wardrobe_source_unavailable',
+    'wardrobe_analysis_incomplete', 'wardrobe_invalid_output', 'wardrobe_submission_uncertain',
+    'wardrobe_integrity_failed', 'wardrobe_publish_failed', 'wardrobe_not_ready', 'wardrobe_auth',
+    'wardrobe_insufficient_quota', 'wardrobe_rate_limited', 'wardrobe_provider_error',
+}
 KNOWN_FAILURES = {
     'no_fit', 'invalid_plan', 'invalid_output', 'auth', 'insufficient_quota', 'rate_limited',
     'missing_model', 'missing_key', 'missing_openrouter_key', 'material_required',
@@ -19,7 +26,7 @@ KNOWN_FAILURES = {
     'video_preflight_failed', 'video_failed', 'styles_failed', 'missing_style_configuration',
     'clay_integrity_failed', 'media_integrity_failed', 'invalid_video', 'source_mismatch',
     'duo_source_required', 'stale_plan', 'plan_outdated', 'motion_attempt_finalized', 'planner_contract_mismatch',
-} | (UNCERTAIN - {'cloud_step_failed', 'checkpoint_unconfirmed'})
+} | WARDROBE_FAILURES | (UNCERTAIN - {'cloud_step_failed', 'checkpoint_unconfirmed'})
 SNAPSHOT_FIELDS = ('id', 'url', 'title', 'source_kind', 'original_watched', 'participant_count',
     'checks', 'kind', 'motion_summary', 'recreation_notes', 'related_videos', 'material_group',
     'material_classification', 'transformation', 'first_seen_at', 'last_seen_at', 'observations',
@@ -35,6 +42,21 @@ def source_id(row):
     return next(iter(values)) if len(values) == 1 else None
 
 
+def wardrobe_paid(row):
+    if row.get('wardrobe_reserved_at'):
+        return True
+    state = row.get('wardrobe_state')
+    if not isinstance(state, dict):
+        return False
+    analysis, images = state.get('analysis'), state.get('images')
+    return (isinstance(analysis, dict) and bool(analysis.get('reserved_at'))
+            or isinstance(images, dict) and any(isinstance(image, dict) and image.get('reserved_at') for image in images.values()))
+
+
+def paid_binding(row):
+    return wardrobe_paid(row) or any(row.get(k) for k in ('remote_id', 'plan_reserved_at', 'submission_reserved', 'agent_plan'))
+
+
 def accepted(source):
     if not isinstance(source, dict) or not SOURCE_ID.fullmatch(str(source.get('id', ''))):
         return False
@@ -47,8 +69,7 @@ def accepted(source):
 
 def bound_rows(document, ident):
     return [r for r in document.get('items', []) if ident in source_ids(r)
-            and (r.get('generation_method') in METHODS or any(r.get(k) for k in
-                 ('remote_id', 'plan_reserved_at', 'submission_reserved', 'video_path')))]
+            and (r.get('generation_method') in METHODS or paid_binding(r) or r.get('video_path'))]
 
 
 def binding(document, ident):
@@ -58,7 +79,7 @@ def binding(document, ident):
     complete = [r for r in rows if r.get('video_path')]
     if complete:
         return complete[0], False
-    paid = [r for r in rows if any(r.get(k) for k in ('remote_id', 'plan_reserved_at', 'submission_reserved', 'agent_plan'))]
+    paid = [r for r in rows if paid_binding(r)]
     if len(paid) == 1:
         return paid[0], False
     if len(rows) == 1:
@@ -91,7 +112,7 @@ def sync_source_queue(document, discovery, films, save):
     inputs = {s['id']: s for s in discovery.get('videos', []) if accepted(s)}
     for row in document.get('items', []):
         ident = source_id(row)
-        if ident and ident not in inputs and (row.get('remote_id') or row.get('video_path')
+        if ident and ident not in inputs and (row.get('remote_id') or row.get('video_path') or wardrobe_paid(row)
                 or row.get('generation_method') in METHODS and accepted(row.get('source_snapshot'))):
             inputs[ident] = row.get('source_snapshot') or {'id': ident, 'url': row.get('source_url', ''),
                 'title': row.get('source_title', ''), 'participant_count': 2 if row.get('generation_method') == 'duo_motion' else 1}
@@ -157,7 +178,8 @@ def runnable(job, row, discovery):
             return False
         if row.get('submission_reserved') or row.get('plan_reserved_at') and not row.get('agent_plan'):
             return False
-        return row.get('generation_method') in ('agent_motion', 'duo_motion') and accepted(_source_for(job, discovery))
+        source = (row.get('source_snapshot') if wardrobe_paid(row) or row.get('agent_plan') else None) or _source_for(job, discovery)
+        return row.get('generation_method') in ('agent_motion', 'duo_motion') and accepted(source)
     return job.get('status') in ('queued', 'waiting_material', 'waiting_source') and accepted(_source_for(job, discovery))
 
 
@@ -202,7 +224,8 @@ def run_source_queue(document, catalog, discovery, site, run_id, save, *, solo_p
         row, conflict = binding(document, job['source_id'])
         if conflict or not runnable(job, row, discovery):
             continue
-        source = (row.get('source_snapshot') if row and row.get('remote_id') else None) or _source_for(job, discovery)
+        frozen_source = bool(row and (row.get('remote_id') or row.get('agent_plan') or wardrobe_paid(row)))
+        source = (row.get('source_snapshot') if frozen_source else None) or _source_for(job, discovery)
         is_duo = (row.get('generation_method') == 'duo_motion') if row else job['participant_count'] == 2
         if row and row.get('generation_method') not in ('agent_motion', 'duo_motion', 'named_reference_motion'):
             job.update(status='needs_attention', error_code='unsupported_existing_method', message='已有同源任务需要按原生成路径恢复，未重复提交。', updated_at=now())
@@ -221,7 +244,10 @@ def run_source_queue(document, catalog, discovery, site, run_id, save, *, solo_p
         job.update(status='processing', message='正在处理这条原片。', error_code='', updated_at=now())
         durable_save(document)
         working_discovery = copy.deepcopy(discovery)
-        if not any(s.get('id') == job['source_id'] for s in working_discovery.get('videos', [])):
+        if frozen_source:
+            working_discovery['videos'] = [s for s in working_discovery.get('videos', []) if s.get('id') != job['source_id']]
+            working_discovery['videos'].append(copy.deepcopy(source))
+        elif not any(s.get('id') == job['source_id'] for s in working_discovery.get('videos', [])):
             working_discovery.setdefault('videos', []).append(copy.deepcopy(source))
         try:
             if is_duo:

@@ -26,7 +26,7 @@ WORKER = 'https://idore-tools.yjr927.workers.dev/agent/plan/'
 OPENROUTER = 'https://openrouter.ai/api/v1/chat/completions'
 MAX_RESULT = 256 * 1024
 ROOT = Path(__file__).resolve().parents[1]
-PLANNER_CONTRACT_VERSION = 3
+PLANNER_CONTRACT_VERSION = 4
 HOLD_REASON_CODES = {'identity_reference_unusable', 'motion_evidence_insufficient',
                      'cast_mismatch', 'approved_styles_missing'}
 
@@ -119,6 +119,8 @@ def _table(trends, photos, prior_films, named_slot=None):
 
 
 def _slate(model, slot, candidates, photos):
+    # Catalog originals retain their identity IDs and hashes. The separately
+    # generated wardrobe image is a later render reference, never a new cast ID.
     visual = []
     for pid, photo in photos.items():
         visual.append({'photo_id': pid, 'role_id': photo.get('role_id') or pid, 'name': character_identity(photo)[:100],

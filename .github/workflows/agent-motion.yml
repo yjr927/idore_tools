@@ -19,6 +19,7 @@ on:
       - 'scripts/named_motion.py'
       - 'scripts/observed_dance.py'
       - 'scripts/run_pipeline.py'
+      - 'scripts/wardrobe_generation.py'
       - 'site/data/named-motion.json'
       - 'site/data/characters.json'
       - 'site/data/generation-policy.json'
@@ -38,7 +39,7 @@ jobs:
   render:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 145
+    timeout-minutes: 300
     concurrency:
       group: idore-production
       cancel-in-progress: false
@@ -89,6 +90,7 @@ jobs:
           python -m unittest discover -s tests -p 'test_named_motion_render.py' -v
           python -m unittest discover -s tests -p 'test_duo*.py' -v
           python -m unittest discover -s tests -p 'test_generation_policy.py' -v
+          python -m unittest discover -s tests -p 'test_wardrobe_generation.py' -v
           node --test tests/agent_worker.test.mjs tests/gallery.test.mjs tests/catalog.test.mjs tests/production.test.mjs
       - name: Produce one film for each collected source
         id: archive

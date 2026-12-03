@@ -262,6 +262,13 @@ class PlannerTests(unittest.TestCase):
         self.assertEqual(schema['hold_reason']['enum'],[''])
         self.assertEqual(schema['shots']['items']['properties']['photo_id']['enum'],[photo()['id']])
         self.assertIn('Source clothing is observation data',payload['messages'][0]['content'])
+        self.assertIn('For every new video',payload['messages'][0]['content'])
+        self.assertIn('derived Seedream wardrobe reference supplies the final clothing',payload['messages'][0]['content'])
+        self.assertIn('same original photo IDs',payload['messages'][0]['content'])
+        self.assertIn('only on documented actions and the character name',payload['messages'][0]['content'])
+        self.assertIn('invent fashion tags such as #CapeStyle',payload['messages'][0]['content'])
+        self.assertNotIn('Preserve the approved character photo appearance',payload['messages'][0]['content'])
+        self.assertEqual(payload['messages'][1]['content'][-1]['image_url']['url'],photo()['image_url'])
         # Reproduce the actual paid model's invented suit requirement: neither
         # local acceptance nor the Python defence may treat it as a legal hold.
         invented={'decision':'hold','hold_reason_code':'approved_styles_missing',

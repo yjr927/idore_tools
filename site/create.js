@@ -1,9 +1,9 @@
 (() => {
   'use strict';
   let filter = 'all';
-  const WORKING = new Set(['queued', 'agent_planning', 'plan_ready', 'preparing_motion', 'rendering_clay', 'rendering_sequence', 'generating_styles', 'generating_video', 'generating_copy']);
+  const WORKING = new Set(['queued', 'agent_planning', 'plan_ready', 'preparing_motion', 'rendering_clay', 'rendering_sequence', 'analyzing_wardrobe', 'generating_wardrobe', 'wardrobe_ready', 'generating_styles', 'generating_video', 'generating_copy']);
   const WAITING = new Set(['waiting_trend', 'waiting_source', 'waiting_openai', 'waiting_classification', 'waiting_material', 'needs_attention', 'rejected']);
-  const STAGES = ['原片', '动作提取', '白模渲染', '角色成片', '英文文案'];
+  const STAGES = ['原片分析', '角色换装', '动作白模', '角色成片', '英文文案'];
   function render(ctx) {
     const root = document.querySelector('#production-root'); if (!root) return;
     root.setAttribute('aria-busy', 'false');
@@ -26,12 +26,12 @@
       const body = el('div', 'production-item-body'); body.append(el('h3', '', item.title), el('p', 'meta', meta(item)), badge(item)); row.append(body, el('span', 'production-chevron', '›')); list.append(row);
     }
     const detail = el('section', 'production-detail'), heading = el('div', 'detail-heading'), title = el('div'); title.append(el('h2', '', selected.title), el('p', 'meta', meta(selected))); heading.append(title, badge(selected)); detail.append(heading, ctx.mediaPanel(selected));
-    const statusStep = { queued: 0, agent_planning: 0, plan_ready: 1, preparing_motion: 1, rendering_clay: 2, rendering_sequence: 3, generating_video: 3, generating_copy: 4, generated: 5, pending_review: 5, approved: 5, uploading: 5, draft_sent: 5, planning: 0, motion: 1, clay: 2, video: 3, copy: 4, review: 5 };
+    const statusStep = { queued: 0, agent_planning: 0, plan_ready: 0, analyzing_wardrobe: 0, generating_wardrobe: 1, wardrobe_ready: 2, generating_styles: 1, preparing_motion: 2, rendering_clay: 2, rendering_sequence: 3, generating_video: 3, generating_copy: 4, generated: 5, pending_review: 5, approved: 5, uploading: 5, draft_sent: 5, planning: 0, wardrobe: 1, motion: 2, clay: 2, video: 3, copy: 4, review: 5 };
     let index = statusStep[selected.status];
     if (index === undefined && selected.status === 'needs_attention') index = statusStep[selected.stage] ?? (selected.video ? 4 : selected.clay ? 3 : -1);
     if (index === undefined) index = -1;
     const steps = el('ol', 'production-steps'); steps.setAttribute('aria-label', '原片到角色成片的制作阶段');
-    STAGES.forEach((stage, step) => { const row = el('li', 'production-step' + (step < index ? ' done' : step === index ? ' active' : '')); row.append(el('span', '', step < index ? '✓' : step + 1), document.createTextNode(stage)); if (step === index) row.setAttribute('aria-current', 'step'); steps.append(row); }); detail.append(steps);
+    STAGES.forEach((stage, step) => { const row = el('li', 'production-step' + (step < index ? ' done' : step === index ? ' active' : '')); row.append(el('span', '', step < index ? '✓' : step + 1), document.createTextNode(step === 1 && selected.video && !selected.wardrobe?.length ? '原有造型' : stage)); if (step === index) row.setAttribute('aria-current', 'step'); steps.append(row); }); detail.append(steps);
     if (selected.status === 'waiting_classification') detail.append(el('p', 'material-hold', '等待确认原片的分组、人数与是否变妆变装。确认前不会开始角色生成。'));
     if (selected.status === 'waiting_material') detail.append(el('p', 'material-hold', selected.material_group === 'female' ? '等待女生角色素材。不会用男生角色代替。' : '等待匹配的角色素材，准备好后再继续。'));
     if (selected.message) detail.append(el('p', 'inline-note' + (selected.status === 'needs_attention' ? ' warning' : ''), selected.message));
