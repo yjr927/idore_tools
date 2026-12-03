@@ -41,7 +41,8 @@ export async function recoverPagesOnce(options, deps = {}) {
   function statusOf(result) {
     const status = result?.status;
     if (status !== 'deployment_in_progress' && !TERMINAL.has(status)) {
-      throw new Error('Unrecognized Pages deployment state; no further action is permitted.');
+      const label = typeof status === 'string' && /^[a-z_]{1,80}$/.test(status) ? status : 'unavailable';
+      throw new Error(`Unrecognized Pages deployment state (${label}); no further action is permitted.`);
     }
     log(`Known incident deployment status: ${status}.`);
     return status;

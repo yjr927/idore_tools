@@ -30,7 +30,7 @@ jobs:
           persist-credentials: false
       - name: Validate incident recovery and Pages deployment safeguards
         run: node --test tests/recover_pages_once.test.mjs tests/deploy_pages.test.mjs
-      - name: Resolve only the known interrupted deployment
+      - name: Inspect and resolve only the known interrupted deployment
         env:
           PAGES_GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/recover_pages_once.mjs
