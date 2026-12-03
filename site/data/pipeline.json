@@ -14,10 +14,10 @@
       "approval": {
         "status": "pending"
       },
-      "status": "preparing_motion",
+      "status": "needs_attention",
       "stage": "motion",
-      "error_code": "",
-      "message": "正在读取原片并提取身体与手指动作。",
+      "error_code": "solo_no_clear_window",
+      "message": "原片各个连续 6 秒片段均未通过身体动作跟踪；换装图已保留，尚未提交视频生成。",
       "source_url": "https://www.tiktok.com/@plave_official/video/7707559000979541266",
       "source_title": "PLAVE Hamin《GGUN》单人抬掌与猫爪手势",
       "source_snapshot": {
@@ -109,8 +109,8 @@
           "likes": "29.3K"
         }
       },
-      "updated_at": "2026-12-03T03:07:48.946434Z",
-      "revision": "ad082bd48fa7910bcf5920553263b00264b8355ee8f8e8af3d2a4468279b1e1d",
+      "updated_at": "2026-12-03T03:07:50.019922Z",
+      "revision": "e473c18b8d31d8dfceefef96016ccf9fbc50bed0ea8e46ccab6fe45551eb0973",
       "source_scan_count": 1,
       "eligible_trend_count": 1,
       "plan_reserved_at": "2026-12-03T02:54:31.294376Z",
@@ -3248,7 +3248,7 @@
     ],
     "duo_generation_status": "enabled"
   },
-  "updated_at": "2026-12-03T03:07:48.946549Z",
+  "updated_at": "2026-12-03T03:07:50.020003Z",
   "source_queue": [
     {
       "id": "source-7712632646970494222",
