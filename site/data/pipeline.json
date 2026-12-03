@@ -14,10 +14,10 @@
       "approval": {
         "status": "pending"
       },
-      "status": "agent_planning",
+      "status": "plan_ready",
       "stage": "planning",
       "error_code": "",
-      "message": "正在向 OpenRouter 提交分镜策划请求。",
+      "message": "OpenAI 分镜、素材及文案已保存。",
       "source_url": "https://www.tiktok.com/@plave_official/video/7707559000979541266",
       "source_title": "PLAVE Hamin《GGUN》单人抬掌与猫爪手势",
       "source_snapshot": {
@@ -109,11 +109,115 @@
           "likes": "29.3K"
         }
       },
-      "updated_at": "2026-12-03T02:54:31.294403Z",
-      "revision": "81c5731538a19a9e024a3703fed879bb6d2cd67a4feb54f704704226e6742516",
+      "updated_at": "2026-12-03T02:54:34.591500Z",
+      "revision": "675c43717a948312e22431cb38d4a745db73e7e20b0a87d8bdca52c42021c229",
       "source_scan_count": 1,
       "eligible_trend_count": 1,
-      "plan_reserved_at": "2026-12-03T02:54:31.294376Z"
+      "plan_reserved_at": "2026-12-03T02:54:31.294376Z",
+      "planner": "openai",
+      "planner_model": "openai/gpt-5.4-mini",
+      "planner_provider": "openrouter",
+      "execution_host": "github_actions",
+      "sequence_type": "trend_remake",
+      "trend_verified": true,
+      "source_metrics": {
+        "views": null,
+        "likes": 29300
+      },
+      "source_metric_display": {
+        "views": null,
+        "likes": "29.3K"
+      },
+      "source_observed_at": "2026-12-03T02:49:41.386000+00:00",
+      "source_peers": [
+        {
+          "url": "https://www.tiktok.com/@xlov_official/video/7712046119974407444",
+          "creator": "xlov_official",
+          "note": "已播放XLOV HYUN的12秒真人单人跟拍（页面1w ago）：约4秒单手开掌抬到头侧并侧看，约9秒双手在脸前伸指、开合形成爪状手势，对应主片抬掌后双手猫爪组合。灰色破洞针织上衣、绿色帘幕，真人近景比主片更紧，手势幅度与指形有差异；不是原作者自跟拍。"
+        },
+        {
+          "url": "https://www.tiktok.com/@ive.official/video/7709093777616637204",
+          "creator": "ive.official",
+          "note": "已播放IVE GAEUL的12秒真人单人跟拍（页面11-17）：约5秒一侧手掌举至头旁并随身体摆动，约9秒双手抬到脸颊两侧、张指弯曲成猫爪，顺序与主片相符。白色针织上衣、红色帘幕，近景手势集中于脸旁，主片则在肩头两侧展开；与主片和XLOV均为不同创作者。"
+        }
+      ],
+      "peer_count": 2,
+      "source_photo_ids": [
+        "material-1c7c4c0ab1c82e5b44bd8b6d"
+      ],
+      "source_photo_sha256": [
+        "548abd02a742d94571702a9573179eacd83b2f220f84f5dd68db7c39f98c12b1"
+      ],
+      "source_roles": [
+        "Matthew"
+      ],
+      "character": "Matthew",
+      "character_id": "material-1c7c4c0ab1c82e5b44bd8b6d",
+      "material_group": "male",
+      "cast_type": "solo",
+      "shots": [
+        {
+          "photo_id": "material-1c7c4c0ab1c82e5b44bd8b6d",
+          "framing": "medium",
+          "overlay": ""
+        },
+        {
+          "photo_id": "material-1c7c4c0ab1c82e5b44bd8b6d",
+          "framing": "medium",
+          "overlay": ""
+        },
+        {
+          "photo_id": "material-1c7c4c0ab1c82e5b44bd8b6d",
+          "framing": "close",
+          "overlay": ""
+        }
+      ],
+      "caption": "Matthew lifts one hand, gives a quick side glance, then brings both hands up for the cat-paw beat.",
+      "hashtags": [
+        "#Matthew",
+        "#catpaws",
+        "#sideglance",
+        "#handmove"
+      ],
+      "hook": "Matthew lifts one hand, gives a quick side glance, then brings both hands up for the cat-paw beat.",
+      "agent_plan": {
+        "provider": "openrouter",
+        "model": "openai/gpt-5.4-mini",
+        "execution_host": "github_actions",
+        "trend_id": "tiktok-7707559000979541266",
+        "source_id": "tiktok-7707559000979541266",
+        "source_url": "https://www.tiktok.com/@plave_official/video/7707559000979541266",
+        "material_group": "male",
+        "cast_type": "solo",
+        "photo_ids": [
+          "material-1c7c4c0ab1c82e5b44bd8b6d"
+        ],
+        "shots": [
+          {
+            "photo_id": "material-1c7c4c0ab1c82e5b44bd8b6d",
+            "framing": "medium",
+            "overlay": ""
+          },
+          {
+            "photo_id": "material-1c7c4c0ab1c82e5b44bd8b6d",
+            "framing": "medium",
+            "overlay": ""
+          },
+          {
+            "photo_id": "material-1c7c4c0ab1c82e5b44bd8b6d",
+            "framing": "close",
+            "overlay": ""
+          }
+        ],
+        "hook": "Matthew lifts one hand, gives a quick side glance, then brings both hands up for the cat-paw beat.",
+        "caption": "Matthew lifts one hand, gives a quick side glance, then brings both hands up for the cat-paw beat.",
+        "hashtags": [
+          "#Matthew",
+          "#catpaws",
+          "#sideglance",
+          "#handmove"
+        ]
+      }
     },
     {
       "id": "agent-source-7708009813573209351",
@@ -1999,7 +2103,7 @@
     ],
     "duo_generation_status": "enabled"
   },
-  "updated_at": "2026-12-03T02:54:31.294466Z",
+  "updated_at": "2026-12-03T02:54:34.591593Z",
   "source_queue": [
     {
       "id": "source-7712632646970494222",
