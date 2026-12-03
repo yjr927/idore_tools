@@ -14,10 +14,10 @@
       "approval": {
         "status": "pending"
       },
-      "status": "analyzing_wardrobe",
+      "status": "generating_wardrobe",
       "stage": "wardrobe",
       "error_code": "",
-      "message": "正在从原片抽帧辨认每位表演者的服装，不复制原人物外貌。",
+      "message": "正在保留 Matthew 的脸与头发，生成对应新服装图片。",
       "source_url": "https://www.tiktok.com/@plave_official/video/7707559000979541266",
       "source_title": "PLAVE Hamin《GGUN》单人抬掌与猫爪手势",
       "source_snapshot": {
@@ -109,8 +109,8 @@
           "likes": "29.3K"
         }
       },
-      "updated_at": "2026-12-03T02:54:40.521305Z",
-      "revision": "22e463732ea1f7106f00926dce8e3ec3792cb66a1b3aaa3f57fefba3a41f9c75",
+      "updated_at": "2026-12-03T02:54:44.311504Z",
+      "revision": "2fd43201111cf970c896386af1f627217f49b72e2aeaf50020cc301b9b1a9fbe",
       "source_scan_count": 1,
       "eligible_trend_count": 1,
       "plan_reserved_at": "2026-12-03T02:54:31.294376Z",
@@ -262,9 +262,15 @@
           ],
           "completed_at": "2026-12-03T02:54:43.207050Z"
         },
-        "images": {}
+        "images": {
+          "material-1c7c4c0ab1c82e5b44bd8b6d": {
+            "status": "reserved",
+            "reserved_at": "2026-12-03T02:54:44.311484Z"
+          }
+        }
       },
-      "wardrobe_reserved_at": "2026-12-03T02:54:40.521286Z"
+      "wardrobe_reserved_at": "2026-12-03T02:54:40.521286Z",
+      "wardrobe_references": []
     },
     {
       "id": "agent-source-7708009813573209351",
@@ -2150,7 +2156,7 @@
     ],
     "duo_generation_status": "enabled"
   },
-  "updated_at": "2026-12-03T02:54:43.207069Z",
+  "updated_at": "2026-12-03T02:54:44.311552Z",
   "source_queue": [
     {
       "id": "source-7712632646970494222",
