@@ -14,6 +14,34 @@ from scripts.generation_policy import character_identity, manual_generation_char
 from scripts.pipeline_state import PipelineError
 
 
+def christmas_references(settings):
+    """Only the two approved, immutable Lumen references on the Christmas branch."""
+    from scripts.run_agent_motion import source_file
+    if (os.environ.get("GITHUB_REF") != "refs/heads/lumen-christmas-2026"
+            or os.environ.get("GITHUB_EVENT_NAME") != "workflow_dispatch"
+            or settings.get("model") != "bytedance/seedance-2.5"
+            or settings.get("mode") != "references"
+            or str(settings.get("duration")) != "15" or settings.get("resolution") != "720p"
+            or settings.get("last_frame_url") or settings.get("reference_video_url")):
+        raise VideoError("Expected a manual 15s 720p Seedance 2.5 Lumen reference shot.")
+    site = Path(__file__).resolve().parents[1] / "site"
+    by_id = {c["id"]: c for c in json.loads((site / "data/characters.json").read_text())["items"]}
+    approved = (
+        ("material-5e20245e6a8b202d7fafbd76", "6f38b1ff0ba52e37f39b3475ee3a57b49a235d89bce4015f75359d84e21e4553"),
+        ("material-29fe924ca21e599689bbdb78", "c2b20aeb9d1aa474d31088f312e8e0100706606a2159cc3c4f2d3eebdafbc023"),
+    )
+    refs = []
+    for asset, digest in approved:
+        photo = by_id.get(asset, {})
+        if (character_identity(photo) != "Lumen" or photo.get("sha256") != digest
+                or not source_file(site, photo)):
+            raise VideoError("Cannot verify the two Lumen originals.")
+        refs.append(photo)
+    if settings.get("first_frame_url") != refs[0]["image_url"]:
+        raise VideoError("Select the approved Lumen portrait as reference one.")
+    return refs
+
+
 def task_summary(job):
     """Keep recovery identifiers, never prompts, media URLs or provider payloads."""
     return {key: job.get(key) for key in ('id', 'remote_id', 'model', 'status', 'created_at', 'cost', 'error')
@@ -41,7 +69,9 @@ def main():
             if settings.get('allow_paid') is not True:
                 raise VideoError('尚未勾选允许本次使用 OpenRouter 额度，没有提交生成。')
             try:
-                character = manual_generation_character(settings)
+                holiday = os.environ.get("GITHUB_REF") == "refs/heads/lumen-christmas-2026"
+                photos = christmas_references(settings) if holiday else []
+                character = photos[0] if photos else manual_generation_character(settings)
             except PipelineError as exc:
                 raise VideoError(exc.message) from None
             mode = settings.get('mode', 'text')
@@ -60,6 +90,7 @@ def main():
             elif mode == 'references':
                 body['references'] = []
                 if first: body['references'].append({'type': 'image_url', 'url': first})
+                if photos: body['references'].append({'type': 'image_url', 'url': photos[1]['image_url']})
                 if reference: body['references'].append({'type': 'video_url', 'url': reference})
                 if last: raise VideoError('参考素材模式不同时指定尾帧。')
             elif first or last or reference:
